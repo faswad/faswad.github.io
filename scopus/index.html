@@ -328,9 +328,13 @@ async function scopusLimited(q) {
   const orc = q.match(/(\d{4}-\d{4}-\d{4}-\d{3}[\dX])/i);
   if (orc) { const o = orc[1].toUpperCase(); return showScopusAuthor("", { name: "ORCID " + o, query: `ORCID(${o})`, orcid: o }); }
   const p = q.trim().split(/\s+/), last = p[p.length - 1], first = p.slice(0, -1).join(" ");
-  const query = first ? `AUTHOR-NAME(${last}, ${first})` : `AUTHOR-NAME(${last})`;
-  const j = await sget("/content/search/scopus", { query, count: 25, sort: "-citedby-count" });
-  const ws = arr(j["search-results"]?.entry).filter(e => !e.error).map(mapS);
+  const tries = first ? [`AUTH(${last}, ${first})`, `AUTH(${p[0]}, ${p.slice(1).join(" ")})`] : [`AUTH(${last})`];
+  let ws = [];
+  for (const query of tries) {
+    const j = await sget("/content/search/scopus", { query, count: 25, sort: "-citedby-count" });
+    ws = arr(j["search-results"]?.entry).filter(e => !e.error).map(mapS);
+    if (ws.length) break;
+  }
   out.innerHTML = `<div class="hint" style="margin:0 0 10px">Your key does not include Scopus author-profile search, so these are matching <b>documents</b>, not people. To open a full profile with h-index, search by <b>ORCID</b> or <b>Scopus Author ID</b>.</div>` +
     (ws.length ? ws.map(w => `<div class="card"><div style="flex:1;min-width:240px"><h3>${linkTitle(w)}</h3>
       <div class="sub">${esc(w.authorships.map(x => x.author.display_name).join(", "))} (first author)</div>
