@@ -52,6 +52,19 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 h2{font-size:18px;margin:18px 0 8px}
 footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-size:12px}
 .spin{color:var(--mut);padding:14px}
+.stats.big .stat b{font-size:34px}
+.doc{display:flex;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.dtype{font-size:12px;color:var(--mut);text-transform:uppercase}
+.dtitle{font-weight:600;margin:2px 0}.dauth,.dsrc{font-size:13px;color:var(--mut)}
+.dabs{font-size:13px;margin-top:6px}
+.dcit{min-width:70px;text-align:center;color:var(--mut);font-size:12px}.dcit b{display:block;font-size:20px;color:var(--ink)}
+.pager{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.pager button:disabled{opacity:.4;cursor:default}.pager .cur{background:var(--acc);color:#fff}
+.posbar{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:8px 0}
+.posbar span{display:block;height:100%}
+.c1{background:var(--acc)}.c2{background:var(--bar)}.c3{background:#9aa6c4}.c4{background:var(--line)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.bar{height:10px;background:var(--bar);border-radius:5px}
 </style>
 </head>
 <body>
@@ -221,16 +234,24 @@ function csv(ws, name) {
 }
 
 /* ---------- Scopus data ---------- */
-const mapS = e => ({
-  id: e["dc:identifier"], display_name: e["dc:title"] || "(untitled)",
-  publication_year: (e["prism:coverDate"] || "").slice(0, 4), cited_by_count: +e["citedby-count"] || 0,
-  doi: e["prism:doi"] ? "https://doi.org/" + e["prism:doi"] : "",
-  link: e.eid ? "https://www.scopus.com/record/display.uri?eid=" + encodeURIComponent(e.eid) + "&origin=resultslist" : "",
-  primary_location: { source: { display_name: e["prism:publicationName"] } },
-  authorships: e["dc:creator"] ? [{ author: { display_name: e["dc:creator"] } }] : [],
-  type: e.subtypeDescription || ""
-});
+const mapS = e => {
+  const au = arr(e.author).map(x => ({ id: String(x.authid || ""), name: x.surname ? x.surname + (x["given-name"] ? ", " + x["given-name"] : "") : (x.authname || "") })).filter(x => x.name);
+  const vol = e["prism:volume"], iss = e["prism:issueIdentifier"], pg = e["prism:pageRange"], yr = (e["prism:coverDate"] || "").slice(0, 4);
+  return {
+    id: e["dc:identifier"], display_name: e["dc:title"] || "(untitled)", publication_year: yr, date: e["prism:coverDate"] || "",
+    cited_by_count: +e["citedby-count"] || 0,
+    doi: e["prism:doi"] ? "https://doi.org/" + e["prism:doi"] : "",
+    link: e.eid ? "https://www.scopus.com/record/display.uri?eid=" + encodeURIComponent(e.eid) + "&origin=resultslist" : "",
+    primary_location: { source: { display_name: e["prism:publicationName"] } },
+    authorsList: au,
+    authorships: (au.length ? au : (e["dc:creator"] ? [{ name: e["dc:creator"] }] : [])).map(a => ({ author: { display_name: a.name } })),
+    type: e.subtypeDescription || "", oa: e.openaccessFlag === true || e.openaccessFlag === "true" || e.openaccessFlag === 1,
+    abstract: e["dc:description"] || "",
+    srcLine: [e["prism:publicationName"], yr, vol ? vol + (iss ? "(" + iss + ")" : "") : "", pg ? "pp. " + pg : ""].filter(Boolean).join(", ")
+  };
+};
 const SFIELDS = "dc:identifier,eid,dc:title,dc:creator,prism:publicationName,prism:coverDate,prism:doi,citedby-count,subtypeDescription";
+const SFIELDS2 = SFIELDS + ",author,prism:volume,prism:issueIdentifier,prism:pageRange,openaccessFlag,dc:description";
 
 async function scopusAuthorSearch(q) {
   const idm = q.match(/^\s*(?:AU-ID\()?(\d{8,12})\)?\s*$/i);
@@ -280,23 +301,26 @@ async function loadScopusH() {
   renderAuthors();
 }
 async function scopusPapers(id) {
-  const out = []; let total = 0, sorted = true, usedSort = true;
-  for (let start = 0; start < 400; start += 25) {
-    let j;
-    try {
-      j = await sget("/content/search/scopus", Object.assign({ query: `AU-ID(${id})`, count: 25, start, field: SFIELDS }, usedSort ? { sort: "-citedby-count" } : {}));
-    } catch (e) {
-      if (usedSort && start === 0) { usedSort = false; sorted = false; start = -25; continue; }
-      throw e;
+  const configs = [{ view: "COMPLETE", sort: true }, { view: "STANDARD", sort: true }, { view: "STANDARD", sort: false }];
+  const out = []; let total = 0, cfg = null, lastErr = null;
+  for (let start = 0; start < 300; start += 25) {
+    let j = null;
+    if (!cfg) {
+      for (const c of configs) {
+        try { j = await sget("/content/search/scopus", Object.assign({ query: `AU-ID(${id})`, count: 25, start, view: c.view, field: SFIELDS2 }, c.sort ? { sort: "-citedby-count" } : {})); cfg = c; break; }
+        catch (e) { lastErr = e; }
+      }
+      if (!cfg) throw lastErr;
+    } else {
+      j = await sget("/content/search/scopus", Object.assign({ query: `AU-ID(${id})`, count: 25, start, view: cfg.view, field: SFIELDS2 }, cfg.sort ? { sort: "-citedby-count" } : {}));
     }
     const sr = j["search-results"]; total = +sr["opensearch:totalResults"] || 0;
     const es = arr(sr.entry).filter(e => !e.error);
     es.forEach(e => out.push(mapS(e)));
     if (!es.length || out.length >= total) break;
-    if (sorted && out[out.length - 1].cited_by_count < out.length) break;
   }
   out.sort((a, b) => b.cited_by_count - a.cited_by_count);
-  return { ws: out, total };
+  return { ws: out, total, hasAuthors: out.some(w => w.authorsList.length > 1) };
 }
 
 /* ---------- Researcher list ---------- */
@@ -351,45 +375,127 @@ function renderAuthors() {
 const backBtn = () => { $("#back").onclick = () => lastAuthors.length ? renderAuthors() : ($("#aout").innerHTML = ""); };
 
 /* ---------- Scopus researcher page ---------- */
+const yearsOf = (P) => { const ys = P.map(w => +w.publication_year).filter(Boolean); return ys.length ? [Math.min(...ys), Math.max(...ys)] : null; };
+function barChart(P, valueOf, title) {
+  const r = yearsOf(P); if (!r) return "";
+  const m = {}; P.forEach(w => { const y = +w.publication_year; if (y) m[y] = (m[y] || 0) + valueOf(w); });
+  const ys = []; for (let y = r[0]; y <= r[1]; y++) ys.push(y);
+  const mx = Math.max(1, ...ys.map(y => m[y] || 0));
+  return `<div style="margin-bottom:16px"><b>${title}</b><div class="chart">${ys.map(y => `<div style="height:${Math.max(1, (m[y] || 0) / mx * 100)}%" data-t="${y}: ${fmt(m[y] || 0)}"></div>`).join("")}</div>
+    <div class="axis"><span>${r[0]}</span><span>${r[1]}</span></div></div>`;
+}
 async function showScopusAuthor(id, hint) {
   const out = $("#aout");
   out.innerHTML = `<button class="ghost back" id="back">← Back to results</button>
-    <div class="box"><div class="top"><div><h2 style="margin:0">${esc(hint.name || "Scopus author " + id)}</h2>
-      <div class="muted">${esc(hint.inst || "")}</div></div>
-      <div><a href="https://www.scopus.com/authid/detail.uri?authorId=${esc(id)}" target="_blank" rel="noopener">Open in Scopus</a></div></div>
+    <div class="box"><div class="top"><div><h2 style="margin:0" id="pname">${esc(hint.name || "Scopus author " + id)}</h2>
+      <div class="muted" id="pmeta">${esc([hint.inst, "Scopus ID: " + id, hint.orcid].filter(Boolean).join(" • "))}</div></div>
+      <a href="https://www.scopus.com/authid/detail.uri?authorId=${esc(id)}" target="_blank" rel="noopener">Open in Scopus</a></div>
       <div id="sstats"><div class="spin">Loading metrics…</div></div></div>
-    <div class="box hbox" id="hbox" hidden><div class="spin">Loading papers…</div></div>
-    <div class="box"><div class="top"><h2 style="margin:0">Most cited papers</h2><button class="ghost" id="csvA" hidden>Download CSV</button></div>
-      <div id="wl" class="spin">Loading papers…</div></div>`;
+    <div id="pbody"><div class="spin">Loading documents…</div></div>`;
   backBtn();
   const [mj, pp] = await Promise.all([
     sget("/content/author", { author_id: id, view: "ENHANCED" }).then(j => ({ a: arr(j["author-retrieval-response-list"]?.["author-retrieval-response"] ?? j["author-retrieval-response"])[0] })).catch(e => ({ err: e.message })),
     scopusPapers(id).catch(e => ({ err: e.message }))
   ]);
-  const a = mj.a, off = a ? (+a["h-index"] || 0) : null;
-  const ws = pp.ws || [], hc = computeH(ws);
-  const h = off != null ? off : hc;
+  const a = mj.a, P = pp.ws || [];
+  const hc = computeH(P), off = a ? (+a["h-index"] || 0) : null, h = off != null ? off : hc;
   const pn = a?.["author-profile"]?.["preferred-name"];
-  if (pn && !hint.name) out.querySelector("h2").textContent = [pn["given-name"] || pn.initials, pn.surname].filter(Boolean).join(" ");
-  const areas = arr(a?.["subject-areas"]?.["subject-area"]).map(x => x["$"]).filter(Boolean).slice(0, 12);
-  $("#sstats").innerHTML = `<div class="stats">
-      <div class="stat h" id="hTile"><b>${h}</b><span>h-index${off == null ? " (from papers)" : ""} ▾ click for details</span></div>
-      <div class="stat"><b>${fmt(a ? +a.coredata?.["document-count"] : pp.total)}</b><span>Documents</span></div>
-      ${a ? `<div class="stat"><b>${fmt(+a.coredata?.["citation-count"])}</b><span>Total citations</span></div>
-      <div class="stat"><b>${fmt(+a.coredata?.["cited-by-count"])}</b><span>Citing documents</span></div>
-      <div class="stat"><b>${fmt(+a["coauthor-count"])}</b><span>Co-authors</span></div>` : ""}</div>
-    ${mj.err ? `<div class="hint">Official Scopus metrics unavailable (${esc(mj.err)}). The h-index above is computed from the papers below.</div>` : ""}
-    ${areas.length ? `<h2>Subject areas</h2><div class="tags">${areas.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}`;
-  let note = "";
-  if (!pp.err) {
-    if (off != null && off !== hc) note += `Scopus reports h = ${off}; the ${fmt(ws.length)} papers loaded here give ${hc}. `;
-    if (ws.length < pp.total) note += `Loaded the top ${fmt(ws.length)} of ${fmt(pp.total)} papers, enough to settle the h-index.`;
+  if (pn && !hint.name) $("#pname").textContent = [pn["given-name"] || pn.initials, pn.surname].filter(Boolean).join(" ") ;
+  const areas = arr(a?.["subject-areas"]?.["subject-area"]).map(x => ({ name: x["$"], n: +x["@frequency"] || 0 })).filter(x => x.name);
+  const docsN = a ? (+a.coredata?.["document-count"] || P.length) : (pp.total || P.length);
+  const cit = a ? +a.coredata?.["citation-count"] : P.reduce((s, w) => s + w.cited_by_count, 0);
+  const citby = a ? +a.coredata?.["cited-by-count"] : null;
+  $("#sstats").innerHTML = `<div class="stats big">
+      <div class="stat"><b>${fmt(cit)}</b><span>${citby != null ? "Citations by " + fmt(citby) + " documents" : "Total citations"}</span></div>
+      <div class="stat"><b>${fmt(docsN)}</b><span>Documents</span></div>
+      <div class="stat h" id="hTile"><b>${h}</b><span>h-index${off == null ? " (from papers)" : ""} ▾ click for details</span></div></div>
+    ${mj.err ? `<div class="hint">Official Scopus metrics unavailable (${esc(mj.err)}). Numbers are computed from the documents below.</div>` : ""}`;
+
+  // co-authors
+  const co = {};
+  P.forEach(w => w.authorsList.forEach(x => { if (x.id && x.id !== id) { (co[x.id] ??= { id: x.id, name: x.name, n: 0 }).n++; } }));
+  const coList = Object.values(co).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
+
+  const tabs = [["docs", `Documents (${fmt(docsN)})`], ["imp", "Impact"], ["co", "Co-authors" + (coList.length ? ` (${coList.length})` : "")], ["top", "Topics" + (areas.length ? ` (${areas.length})` : "")]];
+  $("#pbody").innerHTML = `<div class="tabs">${tabs.map(([k, l], i) => `<button class="tab ${i ? "" : "on"}" data-p="${k}">${esc(l)}</button>`).join("")}</div>
+    <div class="box" id="p-docs"></div><div class="box" id="p-imp" hidden></div><div class="box" id="p-co" hidden></div><div class="box" id="p-top" hidden></div>`;
+  const showPanel = k => {
+    document.querySelectorAll("#pbody .tab").forEach(x => x.classList.toggle("on", x.dataset.p === k));
+    ["docs", "imp", "co", "top"].forEach(p => $("#p-" + p).hidden = p !== k);
+  };
+  document.querySelectorAll("#pbody .tab").forEach(b => b.onclick = () => showPanel(b.dataset.p));
+  $("#hTile").onclick = () => { showPanel("imp"); $("#pbody").scrollIntoView({ behavior: "smooth", block: "start" }); };
+
+  if (pp.err) { ["docs", "imp", "co"].forEach(p => $("#p-" + p).innerHTML = `<div class="err">${esc(pp.err)}</div>`); }
+  else {
+    // documents tab
+    const st = { sort: "date", size: 10, page: 0 };
+    const renderDocs = () => {
+      const S = { date: (x, y) => y.date.localeCompare(x.date), old: (x, y) => x.date.localeCompare(y.date), cited: (x, y) => y.cited_by_count - x.cited_by_count, title: (x, y) => x.display_name.localeCompare(y.display_name) };
+      const ws = [...P].sort(S[st.sort]);
+      const pages = Math.max(1, Math.ceil(ws.length / st.size)); st.page = Math.min(st.page, pages - 1);
+      const slice = ws.slice(st.page * st.size, (st.page + 1) * st.size);
+      const lo = Math.max(0, Math.min(st.page - 3, pages - 7)), nums = []; for (let i = lo; i < Math.min(pages, lo + 7); i++) nums.push(i);
+      $("#p-docs").innerHTML = `<div class="top" style="margin-bottom:6px">
+          <div class="opts" style="margin:0"><label>Sort by <select id="dsort">
+            <option value="date">Date (newest)</option><option value="old">Date (oldest)</option><option value="cited">Cited by (highest)</option><option value="title">Title (A-Z)</option></select></label>
+          <label>Display <select id="dsize"><option>10</option><option>25</option><option>50</option></select> results</label></div>
+          <button class="ghost" id="dcsv">Export all (CSV)</button></div>
+        ${slice.map((w, i) => `<div class="doc"><div style="flex:1;min-width:0">
+          <div class="dtype">${esc(w.type)}${w.oa ? " • Open access" : ""}</div>
+          <div class="dtitle">${linkTitle(w)}</div>
+          <div class="dauth">${w.authorsList.length ? w.authorsList.map(x => x.id === id ? `<b>${esc(x.name)}</b>` : esc(x.name)).join(", ") : esc(w.authorships.map(x => x.author.display_name).join(", "))}</div>
+          <div class="dsrc">${esc(w.srcLine)}</div>
+          ${w.abstract ? `<a href="#" class="abs">Show abstract</a><div class="dabs" hidden>${esc(w.abstract)}</div>` : ""}</div>
+          <div class="dcit"><b>${fmt(w.cited_by_count)}</b>Citations</div></div>`).join("") || '<div class="muted">No documents found.</div>'}
+        ${pp.total > P.length ? `<div class="hint">Showing the ${fmt(P.length)} most cited of ${fmt(pp.total)} documents.</div>` : ""}
+        <div class="pager"><button class="ghost" data-pg="${st.page - 1}" ${st.page === 0 ? "disabled" : ""}>Previous</button>
+          ${nums.map(i => `<button class="ghost ${i === st.page ? "cur" : ""}" data-pg="${i}">${i + 1}</button>`).join("")}
+          <button class="ghost" data-pg="${st.page + 1}" ${st.page >= pages - 1 ? "disabled" : ""}>Next</button></div>`;
+      $("#dsort").value = st.sort; $("#dsize").value = st.size;
+      $("#dsort").onchange = e => { st.sort = e.target.value; st.page = 0; renderDocs(); };
+      $("#dsize").onchange = e => { st.size = +e.target.value; st.page = 0; renderDocs(); };
+      $("#dcsv").onclick = () => csv(P, "scopus_" + id + "_documents.csv");
+      document.querySelectorAll("#p-docs .pager button").forEach(b => b.onclick = () => { st.page = +b.dataset.pg; renderDocs(); });
+      document.querySelectorAll("#p-docs .abs").forEach(l => l.onclick = ev => { ev.preventDefault(); const d = l.nextElementSibling; d.hidden = !d.hidden; l.textContent = d.hidden ? "Show abstract" : "Hide abstract"; });
+    };
+    renderDocs();
+
+    // impact tab
+    let note = "";
+    if (off != null && off !== hc) note += `Scopus reports h = ${off}; the ${fmt(P.length)} documents loaded here give ${hc}. `;
+    if (pp.total > P.length) note += `Only the ${fmt(P.length)} most cited of ${fmt(pp.total)} documents were loaded.`;
+    const y1 = new Date().getFullYear() - 10, y2 = new Date().getFullYear() - 1;
+    const inR = P.filter(w => +w.publication_year >= y1 && +w.publication_year <= y2);
+    let posHtml = "";
+    if (pp.hasAuthors) {
+      const c = { f: 0, l: 0, o: 0, s: 0 };
+      inR.forEach(w => { const L = w.authorsList, n = L.length, i = L.findIndex(x => x.id === id);
+        if (i < 0) return; if (n === 1) c.s++; else if (i === 0) c.f++; else if (i === n - 1) c.l++; else c.o++; });
+      const tot = c.f + c.l + c.o + c.s, pc = v => tot ? Math.round(v / tot * 100) : 0;
+      const avg = inR.length ? (inR.reduce((s, w) => s + w.cited_by_count, 0) / inR.length) : 0;
+      posHtml = `<h2>Author position for ${y1} - ${y2}</h2>
+        <div class="stats"><div class="stat"><b>${fmt(inR.length)}</b><span>Documents</span></div><div class="stat"><b>${avg.toFixed(avg < 10 ? 1 : 0)}</b><span>Average citations</span></div></div>
+        <div class="posbar">${[["c1", "First author", c.f], ["c2", "Last author", c.l], ["c3", "Co-author", c.o], ["c4", "Single author", c.s]].map(([k, l, v]) => v ? `<span class="${k}" style="width:${pc(v)}%"></span>` : "").join("")}</div>
+        <div class="legend">${[["c1", "First author", c.f], ["c2", "Last author", c.l], ["c3", "Co-author", c.o], ["c4", "Single author", c.s]].map(([k, l, v]) => `<span><i class="${k}"></i>${l} ${pc(v)}% (${v})</span>`).join("")}</div>
+        <div class="hint">Field-weighted citation impact (FWCI) is only shown on the Scopus website, not in its API.</div>`;
+    } else posHtml = `<div class="hint">Author position and co-authors need full author lists, which your key could not retrieve.</div>`;
+    $("#p-imp").innerHTML = `<div class="hbox2">${hExplain(P, hc, note)}</div>
+      <h2>Document &amp; citation trends</h2>
+      ${barChart(P, () => 1, "Documents per year")}
+      ${barChart(P, w => w.cited_by_count, "Citations of these documents, by publication year of the document")}
+      ${posHtml}`;
+
+    // co-authors tab
+    $("#p-co").innerHTML = pp.hasAuthors && coList.length ? `<table><tr><th>Co-author</th><th class="n">Documents together</th><th>Scopus ID</th></tr>
+      ${coList.map(x => `<tr><td><a href="https://www.scopus.com/authid/detail.uri?authorId=${esc(x.id)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="n">${x.n}</td><td>${esc(x.id)}</td></tr>`).join("")}</table>`
+      : '<div class="muted">No co-author data available.</div>';
   }
-  $("#hbox").innerHTML = pp.err ? `<div class="err">${esc(pp.err)}</div>` : hExplain(ws, h, note);
-  $("#wl").className = "";
-  $("#wl").innerHTML = pp.err ? `<div class="err">${esc(pp.err)}</div>` : ws.length ? papersTable(ws, h, 50) + (ws.length > 50 ? '<div class="muted" style="margin-top:6px">Showing the top 50; the CSV has all loaded papers.</div>' : "") : "No papers found.";
-  if (ws.length) { $("#csvA").hidden = false; $("#csvA").onclick = () => csv(ws, "scopus_" + id + "_papers.csv"); }
-  wireH();
+  // topics tab
+  const mxA = Math.max(1, ...areas.map(x => x.n));
+  $("#p-top").innerHTML = areas.length ? `<div class="muted" style="font-size:13px;margin-bottom:8px">Subject areas with number of documents</div>` +
+    areas.map(x => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(x.name)}</span><span class="muted">${fmt(x.n)}</span></div>
+      <div class="bar" style="width:${Math.max(2, x.n / mxA * 100)}%"></div></div>`).join("") : '<div class="muted">No subject area data available.</div>';
 }
 
 /* ---------- OpenAlex researcher page ---------- */
