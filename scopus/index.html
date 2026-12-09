@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Researcher &amp; Article Search</title>
 <style>
-:root{--bg:#f6f7fb;--card:#fff;--ink:#1b2133;--mut:#667085;--line:#e4e7ee;--acc:#2f5bea;--acc2:#e8eeff;--good:#12a36b;--bar:#7da0ff}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1320;--card:#171c2e;--ink:#e8ebf5;--mut:#98a2b8;--line:#2a3150;--acc:#7b9bff;--acc2:#1f2a55;--good:#3ddc97;--bar:#4d6fe0}}
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1b2133;--mut:#667085;--line:#e4e7ee;--acc:#2f5bea;--acc2:#e8eeff;--bar:#7da0ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1320;--card:#171c2e;--ink:#e8ebf5;--mut:#98a2b8;--line:#2a3150;--acc:#7b9bff;--acc2:#1f2a55;--bar:#4d6fe0}}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{padding:28px 20px 8px;max-width:1000px;margin:auto}
 h1{margin:0;font-size:26px}header p{margin:4px 0 0;color:var(--mut)}
@@ -17,11 +17,11 @@ main{max-width:1000px;margin:auto;padding:12px 20px 60px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
 form{display:flex;gap:8px;flex-wrap:wrap}
 input,select,button{font:inherit;color:inherit}
-input[type=text],input[type=number],select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-input[type=text]{flex:1;min-width:220px}
+input[type=text],input[type=password],input[type=number],select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+input[type=text],input[type=password]{flex:1;min-width:220px}
 button.go{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 20px;cursor:pointer;font-weight:600}
 button.ghost{background:var(--acc2);color:var(--acc);border:0;border-radius:10px;padding:8px 14px;cursor:pointer}
-.opts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center;color:var(--mut);font-size:13px}
+.opts{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;align-items:center;color:var(--mut);font-size:13px}
 .opts input[type=number]{width:95px;padding:6px 8px}.opts select{padding:6px 8px}
 .hint{color:var(--mut);font-size:13px;margin-top:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -30,10 +30,11 @@ button.ghost{background:var(--acc2);color:var(--acc);border:0;border-radius:10px
 .pills{display:flex;gap:8px;flex-wrap:wrap}
 .pill{background:var(--acc2);color:var(--acc);border-radius:10px;padding:4px 10px;font-size:13px;text-align:center}
 .pill b{display:block;font-size:17px;color:var(--ink)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .stat b{font-size:26px;display:block}.stat span{color:var(--mut);font-size:13px}
-.stat.h b{color:var(--acc)}
+.stat.h{border-color:var(--acc);cursor:pointer}.stat.h b{color:var(--acc)}.stat.h:hover{background:var(--acc2)}
+.hbox{border-color:var(--acc)}
 .muted{color:var(--mut)}.err{color:#d33;padding:10px}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -56,9 +57,23 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
 <body>
 <header>
   <h1>Researcher &amp; Article Search</h1>
-  <p>Find researchers with their h-index, i10-index and citation history, or search articles. Powered by OpenAlex.</p>
+  <p>Find researchers with their h-index and citations, or search articles. Uses Scopus (with your Elsevier API key) or OpenAlex (no key).</p>
 </header>
 <main>
+  <div class="box">
+    <div class="opts" style="margin-top:0">
+      <b style="color:var(--ink)">Data source</b>
+      <label><input type="radio" name="src" value="scopus"> Scopus</label>
+      <label><input type="radio" name="src" value="openalex"> OpenAlex (no key needed)</label>
+    </div>
+    <form id="fk" style="margin-top:10px">
+      <input type="password" id="kin" placeholder="Paste your Elsevier API key" autocomplete="off">
+      <button class="go">Save key</button>
+      <button type="button" class="ghost" id="kclear">Remove key</button>
+    </form>
+    <div class="hint" id="khint"></div>
+  </div>
+
   <div class="tabs">
     <button class="tab on" data-t="authors">Researchers</button>
     <button class="tab" data-t="works">Articles</button>
@@ -67,7 +82,7 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
   <section id="authors">
     <div class="box">
       <form id="fa">
-        <input type="text" id="aq" placeholder="Name, or ORCID (e.g. 0000-0002-4341-8402)" autocomplete="off">
+        <input type="text" id="aq" placeholder="Name (e.g. Firas Aswad), ORCID, or Scopus Author ID" autocomplete="off">
         <button class="go">Search</button>
       </form>
       <div class="opts">
@@ -82,7 +97,7 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
         <label>Min h-index <input type="number" id="amin" min="0" value="0"></label>
         <label>Institution contains <input type="text" id="ainst" style="min-width:150px;flex:none;padding:6px 8px"></label>
       </div>
-      <div class="hint">Tip: similar names can belong to different people. Use the ORCID or check the institution and topics.</div>
+      <div class="hint">Click a researcher, then click the blue <b>h-index</b> box to see exactly which papers make it up.</div>
     </div>
     <div id="aout"></div>
   </section>
@@ -90,17 +105,17 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
   <section id="works" hidden>
     <div class="box">
       <form id="fw">
-        <input type="text" id="wq" placeholder='Title, keywords, or phrase, e.g. "human migration" social media' autocomplete="off">
+        <input type="text" id="wq" placeholder='Title or keywords, e.g. "human migration" AND "social media"' autocomplete="off">
         <button class="go">Search</button>
       </form>
       <div class="opts">
         <label>From <input type="number" id="wfrom" placeholder="2015"></label>
         <label>To <input type="number" id="wto" placeholder="2026"></label>
         <label>Type
-          <select id="wtype"><option value="">Any</option><option value="article">Article</option><option value="review">Review</option><option value="book-chapter">Book chapter</option><option value="preprint">Preprint</option></select>
+          <select id="wtype"><option value="">Any</option><option value="article">Article</option><option value="review">Review</option><option value="book-chapter">Book chapter</option></select>
         </label>
         <label>Sort
-          <select id="wsort"><option value="relevance_score:desc">Relevance</option><option value="cited_by_count:desc">Most cited</option><option value="publication_date:desc">Newest</option></select>
+          <select id="wsort"><option value="rel">Relevance</option><option value="cit">Most cited</option><option value="new">Newest</option></select>
         </label>
         <label><input type="checkbox" id="woa"> Open access only</label>
       </div>
@@ -108,21 +123,38 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
     <div id="wout"></div>
   </section>
 </main>
-<footer>Data: OpenAlex (openalex.org). h-index and citation counts here are computed from OpenAlex and can differ from Scopus or Google Scholar.</footer>
+<footer>Scopus data comes straight from Elsevier using your own API key, which is stored only in this browser and never in the website files. Scopus author search and metrics may be refused outside your university network or without the right access. OpenAlex numbers can differ from Scopus.</footer>
 
 <script>
-const API = "https://api.openalex.org";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => (n ?? 0).toLocaleString("en-US");
+const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 const shortId = id => (id || "").replace("https://openalex.org/", "");
-let lastAuthors = [], lastWorks = [];
 
-async function get(path) {
-  const r = await fetch(API + path);
-  if (!r.ok) throw new Error("Request failed (" + r.status + ")");
-  return r.json();
+/* ---------- key + source ---------- */
+const KEY = "scopus_api_key";
+const getKey = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
+const setKey = v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch (e) {} };
+let SRC = getKey() ? "scopus" : "openalex";
+try { const s = localStorage.getItem("src"); if (s === "scopus" || s === "openalex") SRC = s; } catch (e) {}
+let lastAuthors = [], lastNote = "", wstate = null;
+
+function paintSource() {
+  document.querySelectorAll('input[name=src]').forEach(r => r.checked = r.value === SRC);
+  $("#fk").hidden = SRC !== "scopus";
+  $("#khint").textContent = SRC === "scopus"
+    ? (getKey() ? "Key saved in this browser only." : "Paste your key once and press Save key. It stays in this browser only.")
+    : "OpenAlex needs no key.";
+  $("#kin").placeholder = getKey() ? "Key saved. Paste a new one to replace it" : "Paste your Elsevier API key";
 }
+document.querySelectorAll('input[name=src]').forEach(r => r.onchange = () => {
+  SRC = r.value; try { localStorage.setItem("src", SRC); } catch (e) {}
+  lastAuthors = []; $("#aout").innerHTML = ""; $("#wout").innerHTML = ""; paintSource();
+});
+$("#fk").onsubmit = e => { e.preventDefault(); const v = $("#kin").value.trim(); if (v) { setKey(v); $("#kin").value = ""; paintSource(); } };
+$("#kclear").onclick = () => { setKey(""); $("#kin").value = ""; paintSource(); };
+paintSource();
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
@@ -130,133 +162,53 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   $("#works").hidden = b.dataset.t !== "works";
 });
 
-const inst = a => (a.last_known_institutions && a.last_known_institutions[0]?.display_name)
-  || a.last_known_institution?.display_name || "No affiliation listed";
-const stat = a => a.summary_stats || {};
-
-/* ---------- Authors ---------- */
-$("#fa").onsubmit = async e => {
-  e.preventDefault();
-  const q = $("#aq").value.trim();
-  if (!q) return;
-  const out = $("#aout");
-  out.innerHTML = '<div class="spin">Searching…</div>';
-  try {
-    const orcid = q.match(/(\d{4}-\d{4}-\d{4}-\d{3}[\dX])/i);
-    if (orcid) {
-      const a = await get("/authors/orcid:" + orcid[1].toUpperCase());
-      return showAuthor(a);
-    }
-    const d = await get("/authors?search=" + encodeURIComponent(q) + "&per-page=50");
-    lastAuthors = d.results || [];
-    renderAuthors();
-  } catch (err) { out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
-};
-["asort", "amin", "ainst"].forEach(id => $("#" + id).addEventListener("input", () => lastAuthors.length && renderAuthors()));
-
-function renderAuthors() {
-  const min = +$("#amin").value || 0, ik = $("#ainst").value.toLowerCase().trim(), s = $("#asort").value;
-  let list = lastAuthors.filter(a => (stat(a).h_index || 0) >= min && inst(a).toLowerCase().includes(ik));
-  const key = { h: a => stat(a).h_index || 0, cit: a => a.cited_by_count || 0, works: a => a.works_count || 0 }[s];
-  if (key) list = [...list].sort((a, b) => key(b) - key(a));
-  $("#aout").innerHTML = list.length ? list.map((a, i) => `
-    <div class="card click" data-i="${esc(shortId(a.id))}">
-      <div><h3>${esc(a.display_name)}</h3>
-      <div class="sub">${esc(inst(a))}${a.orcid ? " · ORCID " + esc(a.orcid.replace("https://orcid.org/", "")) : ""}</div></div>
-      <div class="pills">
-        <div class="pill"><b>${fmt(stat(a).h_index)}</b>h-index</div>
-        <div class="pill"><b>${fmt(stat(a).i10_index)}</b>i10</div>
-        <div class="pill"><b>${fmt(a.cited_by_count)}</b>citations</div>
-        <div class="pill"><b>${fmt(a.works_count)}</b>papers</div>
-      </div></div>`).join("") : '<div class="muted">No researchers match.</div>';
-  document.querySelectorAll("#aout .card").forEach(c => c.onclick = async () => {
-    $("#aout").innerHTML = '<div class="spin">Loading profile…</div>';
-    try { showAuthor(await get("/authors/" + c.dataset.i)); }
-    catch (err) { $("#aout").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
-  });
+/* ---------- API helpers ---------- */
+async function oget(path) {
+  const r = await fetch("https://api.openalex.org" + path);
+  if (!r.ok) throw new Error("OpenAlex request failed (" + r.status + ")");
+  return r.json();
+}
+async function sget(path, params) {
+  const key = getKey();
+  if (!key) throw new Error("Paste your Elsevier API key above and press Save key first.");
+  const u = new URL("https://api.elsevier.com" + path);
+  Object.entries(params || {}).forEach(([k, v]) => u.searchParams.set(k, v));
+  u.searchParams.set("apiKey", key);
+  u.searchParams.set("httpAccept", "application/json");
+  let r;
+  try { r = await fetch(u); } catch (e) { throw new Error("Could not reach Elsevier (network problem)."); }
+  const t = await r.text(); let j = null;
+  try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok) {
+    const m = j?.["service-error"]?.status?.statusText || j?.["error-response"]?.["error-message"] || t.slice(0, 160);
+    const extra = (r.status === 401 || r.status === 403) ? " (your key may need access from your university network)" : r.status === 429 ? " (weekly quota reached)" : "";
+    throw new Error("Scopus " + r.status + ": " + m + extra);
+  }
+  return j;
 }
 
-async function showAuthor(a) {
-  const out = $("#aout"), id = shortId(a.id), s = stat(a);
-  const years = (a.counts_by_year || []).slice().sort((x, y) => x.year - y.year);
-  const maxC = Math.max(1, ...years.map(y => y.cited_by_count));
-  const topics = (a.topics || a.x_concepts || []).slice(0, 12).map(t => t.display_name);
-  const affs = (a.affiliations || []).slice(0, 6).map(x => x.institution?.display_name).filter(Boolean);
-  out.innerHTML = `
-    <button class="ghost back" id="back">← Back to results</button>
-    <div class="box">
-      <div class="top"><div><h2 style="margin:0">${esc(a.display_name)}</h2>
-        <div class="muted">${esc(inst(a))}</div></div>
-        <div>${a.orcid ? `<a href="${esc(a.orcid)}" target="_blank" rel="noopener">ORCID</a> · ` : ""}<a href="${esc(a.id)}" target="_blank" rel="noopener">OpenAlex</a></div></div>
-      <div class="stats">
-        <div class="stat h"><b>${fmt(s.h_index)}</b><span>h-index</span></div>
-        <div class="stat"><b>${fmt(s.i10_index)}</b><span>i10-index</span></div>
-        <div class="stat"><b>${fmt(a.cited_by_count)}</b><span>Total citations</span></div>
-        <div class="stat"><b>${fmt(a.works_count)}</b><span>Publications</span></div>
-        <div class="stat"><b>${(s["2yr_mean_citedness"] ?? 0).toFixed(2)}</b><span>2-year mean citedness</span></div>
-      </div>
-      ${affs.length ? `<div class="muted" style="font-size:13px">Affiliations: ${affs.map(esc).join(" · ")}</div>` : ""}
-      ${topics.length ? `<h2>Topics</h2><div class="tags">${topics.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
-      ${years.length ? `<h2>Citations per year</h2>
-        <div class="chart">${years.map(y => `<div style="height:${Math.max(2, y.cited_by_count / maxC * 100)}%" data-t="${y.year}: ${fmt(y.cited_by_count)} citations, ${y.works_count} papers"></div>`).join("")}</div>
-        <div class="axis"><span>${years[0].year}</span><span>${years[years.length - 1].year}</span></div>` : ""}
-    </div>
-    <div class="box"><div class="top"><h2 style="margin:0">Most cited papers</h2><button class="ghost" id="csvA" hidden>Download CSV</button></div>
-      <div id="wl" class="spin">Loading papers…</div></div>`;
-  $("#back").onclick = () => lastAuthors.length ? renderAuthors() : (out.innerHTML = "");
-  try {
-    const d = await get("/works?filter=author.id:" + id + "&sort=cited_by_count:desc&per-page=100&select=id,display_name,publication_year,cited_by_count,doi,type,primary_location,authorships");
-    const ws = d.results || [];
-    lastWorks = ws;
-    let h = 0; ws.forEach((w, i) => { if (w.cited_by_count >= i + 1) h = i + 1; });
-    $("#wl").className = "";
-    $("#wl").innerHTML = ws.length ? `<div class="muted" style="font-size:13px;margin-bottom:6px">h-index from these papers: <b>${h}</b>. Highlighted rows are the papers that make up the h-index (the author's top ${h}).</div>
-      <table><tr><th>#</th><th>Title</th><th>Journal</th><th>Year</th><th class="n">Cited</th></tr>
-      ${ws.slice(0, 50).map((w, i) => `<tr class="${i < h ? "inh" : ""}"><td>${i + 1}</td>
-        <td>${w.doi ? `<a href="${esc(w.doi)}" target="_blank" rel="noopener">${esc(w.display_name)}</a>` : esc(w.display_name)}</td>
-        <td>${esc(w.primary_location?.source?.display_name || "")}</td><td>${w.publication_year || ""}</td><td class="n">${fmt(w.cited_by_count)}</td></tr>`).join("")}</table>
-      ${ws.length > 50 ? '<div class="muted" style="margin-top:6px">Showing top 50; the CSV has up to 100.</div>' : ""}` : "No papers found.";
-    if (ws.length) { $("#csvA").hidden = false; $("#csvA").onclick = () => csv(ws, a.display_name.replace(/\W+/g, "_") + "_papers.csv"); }
-  } catch (err) { $("#wl").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
+/* ---------- shared h-index helpers ---------- */
+const computeH = ws => { let h = 0; ws.forEach((w, i) => { if (w.cited_by_count >= i + 1) h = i + 1; }); return h; };
+const linkTitle = w => { const l = w.doi || w.link; return l ? `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(w.display_name)}</a>` : esc(w.display_name); };
+function papersTable(ws, h, limit) {
+  return `<table><tr><th>#</th><th>Title</th><th>Journal</th><th>Year</th><th class="n">Cited</th></tr>` +
+    ws.slice(0, limit).map((w, i) => `<tr class="${i < h ? "inh" : ""}"><td>${i + 1}</td><td>${linkTitle(w)}</td>
+    <td>${esc(w.primary_location?.source?.display_name || "")}</td><td>${w.publication_year || ""}</td><td class="n">${fmt(w.cited_by_count)}</td></tr>`).join("") + `</table>`;
 }
-
-/* ---------- Works ---------- */
-$("#fw").onsubmit = async e => {
-  e.preventDefault();
-  const q = $("#wq").value.trim();
-  if (!q) return;
-  const out = $("#wout");
-  out.innerHTML = '<div class="spin">Searching…</div>';
-  const f = [];
-  const a = $("#wfrom").value, b = $("#wto").value;
-  if (a) f.push("from_publication_date:" + a + "-01-01");
-  if (b) f.push("to_publication_date:" + b + "-12-31");
-  if ($("#wtype").value) f.push("type:" + $("#wtype").value);
-  if ($("#woa").checked) f.push("is_oa:true");
-  try {
-    const d = await get("/works?search=" + encodeURIComponent(q) + (f.length ? "&filter=" + f.join(",") : "") +
-      "&sort=" + $("#wsort").value + "&per-page=50&select=id,display_name,publication_year,cited_by_count,doi,type,primary_location,authorships");
-    lastWorks = d.results || [];
-    out.innerHTML = `<div class="top" style="margin-bottom:8px"><span class="muted">${fmt(d.meta?.count)} results (showing ${lastWorks.length})</span>
-      <button class="ghost" id="csvW">Download CSV</button></div>` +
-      lastWorks.map(w => `<div class="card"><div style="flex:1;min-width:240px">
-        <h3>${w.doi ? `<a href="${esc(w.doi)}" target="_blank" rel="noopener">${esc(w.display_name)}</a>` : esc(w.display_name)}</h3>
-        <div class="sub">${w.authorships.slice(0, 6).map(x => x.author?.id
-          ? `<a href="#" class="au" data-i="${esc(shortId(x.author.id))}">${esc(x.author.display_name)}</a>` : esc(x.author?.display_name)).join(", ")}${w.authorships.length > 6 ? " et al." : ""}</div>
-        <div class="sub">${esc(w.primary_location?.source?.display_name || "")} · ${w.publication_year || ""} · ${esc(w.type || "")}</div></div>
-        <div class="pill"><b>${fmt(w.cited_by_count)}</b>citations</div></div>`).join("");
-    if (!lastWorks.length) out.innerHTML = '<div class="muted">No articles found.</div>';
-    $("#csvW") && ($("#csvW").onclick = () => csv(lastWorks, "articles.csv"));
-    document.querySelectorAll("#wout .au").forEach(l => l.onclick = async ev => {
-      ev.preventDefault();
-      document.querySelector('[data-t="authors"]').click();
-      $("#aout").innerHTML = '<div class="spin">Loading profile…</div>';
-      try { showAuthor(await get("/authors/" + l.dataset.i)); }
-      catch (err) { $("#aout").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
-    });
-  } catch (err) { out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
-};
-
+function hExplain(ws, h, note) {
+  if (!ws.length || !h) return `<b>h-index details</b><p class="muted">No cited papers were found, so the h-index is 0.</p>`;
+  const core = ws.slice(0, h), nxt = ws[h];
+  return `<b>How this h-index is made up</b>
+    <p>The h-index is the largest number <i>h</i> such that <i>h</i> papers each have at least <i>h</i> citations.
+    Here <b>h = ${h}</b>: paper #${h} has ${fmt(core[h - 1].cited_by_count)} citations${nxt ? `, while paper #${h + 1} has ${fmt(nxt.cited_by_count)}, which is below ${h + 1}.` : "."}</p>
+    ${note ? `<p class="muted" style="font-size:13px">${note}</p>` : ""}
+    <div class="muted" style="font-size:12px;margin-bottom:4px">The ${h} papers that make up the h-index, with total ${fmt(core.reduce((s, w) => s + w.cited_by_count, 0))} citations:</div>
+    ${papersTable(core, h, h)}`;
+}
+function wireH(hboxHtmlRef) {
+  const t = $("#hTile"); if (!t) return;
+  t.onclick = () => { const b = $("#hbox"); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+}
 function csv(ws, name) {
   const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
   const rows = [["Title", "Authors", "Journal", "Year", "Type", "Citations", "DOI"]];
@@ -266,6 +218,270 @@ function csv(ws, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- Scopus data ---------- */
+const mapS = e => ({
+  id: e["dc:identifier"], display_name: e["dc:title"] || "(untitled)",
+  publication_year: (e["prism:coverDate"] || "").slice(0, 4), cited_by_count: +e["citedby-count"] || 0,
+  doi: e["prism:doi"] ? "https://doi.org/" + e["prism:doi"] : "",
+  link: e.eid ? "https://www.scopus.com/record/display.uri?eid=" + encodeURIComponent(e.eid) + "&origin=resultslist" : "",
+  primary_location: { source: { display_name: e["prism:publicationName"] } },
+  authorships: e["dc:creator"] ? [{ author: { display_name: e["dc:creator"] } }] : [],
+  type: e.subtypeDescription || ""
+});
+const SFIELDS = "dc:identifier,eid,dc:title,dc:creator,prism:publicationName,prism:coverDate,prism:doi,citedby-count,subtypeDescription";
+
+async function scopusAuthorSearch(q) {
+  const idm = q.match(/^\s*(?:AU-ID\()?(\d{8,12})\)?\s*$/i);
+  if (idm) return [{ src: "scopus", id: idm[1], direct: true }];
+  const orc = q.match(/(\d{4}-\d{4}-\d{4}-\d{3}[\dX])/i);
+  const queries = [];
+  if (orc) queries.push(`ORCID(${orc[1].toUpperCase()})`);
+  else {
+    const p = q.trim().split(/\s+/);
+    if (p.length === 1) queries.push(`AUTHLAST(${p[0]})`);
+    else {
+      queries.push(`AUTHLAST(${p[p.length - 1]}) AND AUTHFIRST(${p.slice(0, -1).join(" ")})`);
+      queries.push(`AUTHLAST(${p[0]}) AND AUTHFIRST(${p.slice(1).join(" ")})`);
+    }
+  }
+  for (const query of queries) {
+    const j = await sget("/content/search/author", { query, count: 50 });
+    const es = arr(j["search-results"]?.entry).filter(e => !e.error);
+    if (es.length) return es.map(e => {
+      const aff = e["affiliation-current"] || {};
+      const pn = e["preferred-name"] || {};
+      return { src: "scopus", id: (e["dc:identifier"] || "").replace("AUTHOR_ID:", ""),
+        name: [pn["given-name"], pn.surname].filter(Boolean).join(" ") || "Unknown",
+        inst: [aff["affiliation-name"], aff["affiliation-country"]].filter(Boolean).join(", ") || "No affiliation listed",
+        orcid: e.orcid || "", works: +e["document-count"] || 0,
+        areas: arr(e["subject-area"]).map(x => x["$"]).filter(Boolean).slice(0, 3) };
+    });
+  }
+  return [];
+}
+async function scopusMetrics(ids) {
+  const j = await sget("/content/author", { author_id: ids.join(","), view: "METRICS" });
+  const list = arr(j["author-retrieval-response-list"]?.["author-retrieval-response"] ?? j["author-retrieval-response"]);
+  const m = {};
+  list.forEach(a => { const id = (a.coredata?.["dc:identifier"] || "").replace("AUTHOR_ID:", "");
+    m[id] = { h: +a["h-index"] || 0, cit: +a.coredata?.["citation-count"] || 0 }; });
+  return m;
+}
+async function loadScopusH() {
+  const ids = lastAuthors.slice(0, 25).map(a => a.id).filter(Boolean);
+  if (!ids.length) return;
+  try {
+    const m = await scopusMetrics(ids);
+    lastAuthors.forEach(a => { const x = m[a.id]; if (x) { a.h = x.h; a.cit = x.cit; } });
+    lastNote = "";
+  } catch (e) { lastNote = "h-index could not be loaded for the list: " + e.message + ". Open a researcher to try again."; }
+  renderAuthors();
+}
+async function scopusPapers(id) {
+  const out = []; let total = 0, sorted = true, usedSort = true;
+  for (let start = 0; start < 400; start += 25) {
+    let j;
+    try {
+      j = await sget("/content/search/scopus", Object.assign({ query: `AU-ID(${id})`, count: 25, start, field: SFIELDS }, usedSort ? { sort: "-citedby-count" } : {}));
+    } catch (e) {
+      if (usedSort && start === 0) { usedSort = false; sorted = false; start = -25; continue; }
+      throw e;
+    }
+    const sr = j["search-results"]; total = +sr["opensearch:totalResults"] || 0;
+    const es = arr(sr.entry).filter(e => !e.error);
+    es.forEach(e => out.push(mapS(e)));
+    if (!es.length || out.length >= total) break;
+    if (sorted && out[out.length - 1].cited_by_count < out.length) break;
+  }
+  out.sort((a, b) => b.cited_by_count - a.cited_by_count);
+  return { ws: out, total };
+}
+
+/* ---------- Researcher list ---------- */
+$("#fa").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("#aq").value.trim(); if (!q) return;
+  const out = $("#aout"); out.innerHTML = '<div class="spin">Searching…</div>'; lastNote = "";
+  try {
+    if (SRC === "scopus") {
+      const list = await scopusAuthorSearch(q);
+      if (list.length === 1 && list[0].direct) return showScopusAuthor(list[0].id, {});
+      lastAuthors = list; renderAuthors();
+      if (list.length) loadScopusH();
+    } else {
+      const orcid = q.match(/(\d{4}-\d{4}-\d{4}-\d{3}[\dX])/i);
+      if (orcid) return showOAAuthor(await oget("/authors/orcid:" + orcid[1].toUpperCase()));
+      const d = await oget("/authors?search=" + encodeURIComponent(q) + "&per-page=50");
+      lastAuthors = (d.results || []).map(a => ({ src: "oa", id: shortId(a.id), name: a.display_name, inst: oaInst(a),
+        orcid: a.orcid ? a.orcid.replace("https://orcid.org/", "") : "", h: a.summary_stats?.h_index, i10: a.summary_stats?.i10_index,
+        cit: a.cited_by_count, works: a.works_count }));
+      renderAuthors();
+    }
+  } catch (err) { out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
+};
+["asort", "amin", "ainst"].forEach(id => $("#" + id).addEventListener("input", () => lastAuthors.length && renderAuthors()));
+const oaInst = a => (a.last_known_institutions && a.last_known_institutions[0]?.display_name) || a.last_known_institution?.display_name || "No affiliation listed";
+
+function renderAuthors() {
+  const min = +$("#amin").value || 0, ik = $("#ainst").value.toLowerCase().trim(), s = $("#asort").value;
+  let list = lastAuthors.filter(a => (a.h || 0) >= min && (a.inst || "").toLowerCase().includes(ik));
+  const key = { h: a => a.h || 0, cit: a => a.cit || 0, works: a => a.works || 0 }[s];
+  if (key) list = [...list].sort((a, b) => key(b) - key(a));
+  $("#aout").innerHTML = (lastNote ? `<div class="hint" style="margin:0 0 10px">${esc(lastNote)}</div>` : "") +
+    (list.length ? list.map(a => `
+    <div class="card click" data-i="${esc(a.id)}">
+      <div><h3>${esc(a.name)}</h3>
+      <div class="sub">${esc(a.inst)}${a.orcid ? " · ORCID " + esc(a.orcid) : ""}</div>
+      ${a.areas?.length ? `<div class="sub">${a.areas.map(esc).join(" · ")}</div>` : ""}</div>
+      <div class="pills">
+        <div class="pill"><b>${a.h == null ? "–" : fmt(a.h)}</b>h-index</div>
+        ${a.i10 != null ? `<div class="pill"><b>${fmt(a.i10)}</b>i10</div>` : ""}
+        <div class="pill"><b>${a.cit == null ? "–" : fmt(a.cit)}</b>citations</div>
+        <div class="pill"><b>${fmt(a.works)}</b>papers</div>
+      </div></div>`).join("") : '<div class="muted">No researchers match.</div>');
+  document.querySelectorAll("#aout .card").forEach(c => c.onclick = async () => {
+    const a = lastAuthors.find(x => x.id === c.dataset.i);
+    $("#aout").innerHTML = '<div class="spin">Loading profile…</div>';
+    try { a.src === "scopus" ? await showScopusAuthor(a.id, a) : showOAAuthor(await oget("/authors/" + a.id)); }
+    catch (err) { $("#aout").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
+  });
+}
+const backBtn = () => { $("#back").onclick = () => lastAuthors.length ? renderAuthors() : ($("#aout").innerHTML = ""); };
+
+/* ---------- Scopus researcher page ---------- */
+async function showScopusAuthor(id, hint) {
+  const out = $("#aout");
+  out.innerHTML = `<button class="ghost back" id="back">← Back to results</button>
+    <div class="box"><div class="top"><div><h2 style="margin:0">${esc(hint.name || "Scopus author " + id)}</h2>
+      <div class="muted">${esc(hint.inst || "")}</div></div>
+      <div><a href="https://www.scopus.com/authid/detail.uri?authorId=${esc(id)}" target="_blank" rel="noopener">Open in Scopus</a></div></div>
+      <div id="sstats"><div class="spin">Loading metrics…</div></div></div>
+    <div class="box hbox" id="hbox" hidden><div class="spin">Loading papers…</div></div>
+    <div class="box"><div class="top"><h2 style="margin:0">Most cited papers</h2><button class="ghost" id="csvA" hidden>Download CSV</button></div>
+      <div id="wl" class="spin">Loading papers…</div></div>`;
+  backBtn();
+  const [mj, pp] = await Promise.all([
+    sget("/content/author", { author_id: id, view: "ENHANCED" }).then(j => ({ a: arr(j["author-retrieval-response-list"]?.["author-retrieval-response"] ?? j["author-retrieval-response"])[0] })).catch(e => ({ err: e.message })),
+    scopusPapers(id).catch(e => ({ err: e.message }))
+  ]);
+  const a = mj.a, off = a ? (+a["h-index"] || 0) : null;
+  const ws = pp.ws || [], hc = computeH(ws);
+  const h = off != null ? off : hc;
+  const pn = a?.["author-profile"]?.["preferred-name"];
+  if (pn && !hint.name) out.querySelector("h2").textContent = [pn["given-name"] || pn.initials, pn.surname].filter(Boolean).join(" ");
+  const areas = arr(a?.["subject-areas"]?.["subject-area"]).map(x => x["$"]).filter(Boolean).slice(0, 12);
+  $("#sstats").innerHTML = `<div class="stats">
+      <div class="stat h" id="hTile"><b>${h}</b><span>h-index${off == null ? " (from papers)" : ""} ▾ click for details</span></div>
+      <div class="stat"><b>${fmt(a ? +a.coredata?.["document-count"] : pp.total)}</b><span>Documents</span></div>
+      ${a ? `<div class="stat"><b>${fmt(+a.coredata?.["citation-count"])}</b><span>Total citations</span></div>
+      <div class="stat"><b>${fmt(+a.coredata?.["cited-by-count"])}</b><span>Citing documents</span></div>
+      <div class="stat"><b>${fmt(+a["coauthor-count"])}</b><span>Co-authors</span></div>` : ""}</div>
+    ${mj.err ? `<div class="hint">Official Scopus metrics unavailable (${esc(mj.err)}). The h-index above is computed from the papers below.</div>` : ""}
+    ${areas.length ? `<h2>Subject areas</h2><div class="tags">${areas.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}`;
+  let note = "";
+  if (!pp.err) {
+    if (off != null && off !== hc) note += `Scopus reports h = ${off}; the ${fmt(ws.length)} papers loaded here give ${hc}. `;
+    if (ws.length < pp.total) note += `Loaded the top ${fmt(ws.length)} of ${fmt(pp.total)} papers, enough to settle the h-index.`;
+  }
+  $("#hbox").innerHTML = pp.err ? `<div class="err">${esc(pp.err)}</div>` : hExplain(ws, h, note);
+  $("#wl").className = "";
+  $("#wl").innerHTML = pp.err ? `<div class="err">${esc(pp.err)}</div>` : ws.length ? papersTable(ws, h, 50) + (ws.length > 50 ? '<div class="muted" style="margin-top:6px">Showing the top 50; the CSV has all loaded papers.</div>' : "") : "No papers found.";
+  if (ws.length) { $("#csvA").hidden = false; $("#csvA").onclick = () => csv(ws, "scopus_" + id + "_papers.csv"); }
+  wireH();
+}
+
+/* ---------- OpenAlex researcher page ---------- */
+async function showOAAuthor(a) {
+  const out = $("#aout"), id = shortId(a.id), s = a.summary_stats || {};
+  const years = (a.counts_by_year || []).slice().sort((x, y) => x.year - y.year);
+  const maxC = Math.max(1, ...years.map(y => y.cited_by_count));
+  const topics = (a.topics || a.x_concepts || []).slice(0, 12).map(t => t.display_name);
+  out.innerHTML = `
+    <button class="ghost back" id="back">← Back to results</button>
+    <div class="box">
+      <div class="top"><div><h2 style="margin:0">${esc(a.display_name)}</h2><div class="muted">${esc(oaInst(a))}</div></div>
+        <div>${a.orcid ? `<a href="${esc(a.orcid)}" target="_blank" rel="noopener">ORCID</a> · ` : ""}<a href="${esc(a.id)}" target="_blank" rel="noopener">OpenAlex</a></div></div>
+      <div class="stats">
+        <div class="stat h" id="hTile"><b>${fmt(s.h_index)}</b><span>h-index ▾ click for details</span></div>
+        <div class="stat"><b>${fmt(s.i10_index)}</b><span>i10-index</span></div>
+        <div class="stat"><b>${fmt(a.cited_by_count)}</b><span>Total citations</span></div>
+        <div class="stat"><b>${fmt(a.works_count)}</b><span>Publications</span></div>
+        <div class="stat"><b>${(s["2yr_mean_citedness"] ?? 0).toFixed(2)}</b><span>2-year mean citedness</span></div>
+      </div>
+      ${topics.length ? `<h2>Topics</h2><div class="tags">${topics.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+      ${years.length ? `<h2>Citations per year</h2>
+        <div class="chart">${years.map(y => `<div style="height:${Math.max(2, y.cited_by_count / maxC * 100)}%" data-t="${y.year}: ${fmt(y.cited_by_count)} citations, ${y.works_count} papers"></div>`).join("")}</div>
+        <div class="axis"><span>${years[0].year}</span><span>${years[years.length - 1].year}</span></div>` : ""}
+    </div>
+    <div class="box hbox" id="hbox" hidden><div class="spin">Loading papers…</div></div>
+    <div class="box"><div class="top"><h2 style="margin:0">Most cited papers</h2><button class="ghost" id="csvA" hidden>Download CSV</button></div>
+      <div id="wl" class="spin">Loading papers…</div></div>`;
+  backBtn(); wireH();
+  try {
+    const d = await oget("/works?filter=author.id:" + id + "&sort=cited_by_count:desc&per-page=100&select=id,display_name,publication_year,cited_by_count,doi,type,primary_location,authorships");
+    const ws = d.results || [], h = s.h_index != null ? s.h_index : computeH(ws);
+    $("#hbox").innerHTML = hExplain(ws, h, "Calculated from OpenAlex data, which can differ from Scopus.");
+    $("#wl").className = "";
+    $("#wl").innerHTML = ws.length ? papersTable(ws, h, 50) + (ws.length > 50 ? '<div class="muted" style="margin-top:6px">Showing the top 50; the CSV has up to 100.</div>' : "") : "No papers found.";
+    if (ws.length) { $("#csvA").hidden = false; $("#csvA").onclick = () => csv(ws, a.display_name.replace(/\W+/g, "_") + "_papers.csv"); }
+  } catch (err) { $("#wl").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; $("#hbox").innerHTML = ""; }
+}
+
+/* ---------- Articles ---------- */
+$("#fw").onsubmit = e => { e.preventDefault(); const q = $("#wq").value.trim(); if (!q) return;
+  wstate = { q, page: 0, items: [], total: 0 }; $("#wout").innerHTML = '<div class="spin">Searching…</div>'; loadWorks(); };
+
+async function fetchWorks() {
+  const from = $("#wfrom").value, to = $("#wto").value, ty = $("#wtype").value, so = $("#wsort").value, oa = $("#woa").checked, q = wstate.q;
+  if (SRC === "scopus") {
+    let query = `TITLE-ABS-KEY(${q.replace(/^TITLE-ABS-KEY\(|\)$/gi, "")})`;
+    if (from) query += ` AND PUBYEAR > ${+from - 1}`;
+    if (to) query += ` AND PUBYEAR < ${+to + 1}`;
+    if (ty) query += ` AND DOCTYPE(${{ article: "ar", review: "re", "book-chapter": "ch" }[ty]})`;
+    if (oa) query += " AND OPENACCESS(1)";
+    const p = { query, count: 25, start: wstate.page * 25, field: SFIELDS };
+    if (so === "cit") p.sort = "-citedby-count"; if (so === "new") p.sort = "-coverDate";
+    const j = await sget("/content/search/scopus", p);
+    const sr = j["search-results"];
+    return { items: arr(sr.entry).filter(x => !x.error).map(mapS), total: +sr["opensearch:totalResults"] || 0 };
+  }
+  const f = [];
+  if (from) f.push("from_publication_date:" + from + "-01-01");
+  if (to) f.push("to_publication_date:" + to + "-12-31");
+  if (ty) f.push("type:" + ty);
+  if (oa) f.push("is_oa:true");
+  const sort = { rel: "relevance_score:desc", cit: "cited_by_count:desc", new: "publication_date:desc" }[so];
+  const d = await oget("/works?search=" + encodeURIComponent(q) + (f.length ? "&filter=" + f.join(",") : "") + "&sort=" + sort +
+    "&per-page=25&page=" + (wstate.page + 1) + "&select=id,display_name,publication_year,cited_by_count,doi,type,primary_location,authorships");
+  return { items: d.results || [], total: d.meta?.count || 0 };
+}
+async function loadWorks() {
+  const out = $("#wout");
+  try {
+    const r = await fetchWorks();
+    wstate.items = wstate.items.concat(r.items); wstate.total = r.total;
+    if (!wstate.items.length) { out.innerHTML = '<div class="muted">No articles found.</div>'; return; }
+    out.innerHTML = `<div class="top" style="margin-bottom:8px"><span class="muted">${fmt(wstate.total)} results (showing ${wstate.items.length})</span>
+      <button class="ghost" id="csvW">Download CSV</button></div>` +
+      wstate.items.map(w => `<div class="card"><div style="flex:1;min-width:240px">
+        <h3>${linkTitle(w)}</h3>
+        <div class="sub">${w.authorships.slice(0, 6).map(x => x.author?.id
+          ? `<a href="#" class="au" data-i="${esc(shortId(x.author.id))}">${esc(x.author.display_name)}</a>` : esc(x.author?.display_name)).join(", ")}${w.authorships.length > 6 ? " et al." : ""}</div>
+        <div class="sub">${esc(w.primary_location?.source?.display_name || "")} · ${w.publication_year || ""} · ${esc(w.type || "")}</div></div>
+        <div class="pill"><b>${fmt(w.cited_by_count)}</b>citations</div></div>`).join("") +
+      (wstate.items.length < wstate.total ? '<button class="ghost" id="more">Load more</button>' : "");
+    $("#csvW").onclick = () => csv(wstate.items, "articles.csv");
+    if ($("#more")) $("#more").onclick = () => { wstate.page++; $("#more").textContent = "Loading…"; loadWorks(); };
+    document.querySelectorAll("#wout .au").forEach(l => l.onclick = async ev => {
+      ev.preventDefault();
+      document.querySelector('[data-t="authors"]').click();
+      $("#aout").innerHTML = '<div class="spin">Loading profile…</div>';
+      try { showOAAuthor(await oget("/authors/" + l.dataset.i)); }
+      catch (err) { $("#aout").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
+    });
+  } catch (err) { out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
 }
 </script>
 </body>
