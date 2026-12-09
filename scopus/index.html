@@ -300,19 +300,19 @@ async function loadScopusH() {
   } catch (e) { lastNote = "h-index could not be loaded for the list: " + e.message + ". Open a researcher to try again."; }
   renderAuthors();
 }
-async function scopusPapers(id) {
-  const configs = [{ view: "COMPLETE", sort: true }, { view: "STANDARD", sort: true }, { view: "STANDARD", sort: false }];
+async function scopusPapers(query) {
+  const configs = [{ view: "COMPLETE", sort: true, f: SFIELDS2 }, { view: "STANDARD", sort: true, f: SFIELDS }, { view: "STANDARD", sort: true, f: "" }, { view: "STANDARD", sort: false, f: "" }];
   const out = []; let total = 0, cfg = null, lastErr = null;
   for (let start = 0; start < 300; start += 25) {
     let j = null;
     if (!cfg) {
       for (const c of configs) {
-        try { j = await sget("/content/search/scopus", Object.assign({ query: `AU-ID(${id})`, count: 25, start, view: c.view, field: SFIELDS2 }, c.sort ? { sort: "-citedby-count" } : {})); cfg = c; break; }
+        try { j = await sget("/content/search/scopus", Object.assign({ query, count: 25, start, view: c.view }, c.f ? { field: c.f } : {}, c.sort ? { sort: "-citedby-count" } : {})); cfg = c; break; }
         catch (e) { lastErr = e; }
       }
       if (!cfg) throw lastErr;
     } else {
-      j = await sget("/content/search/scopus", Object.assign({ query: `AU-ID(${id})`, count: 25, start, view: cfg.view, field: SFIELDS2 }, cfg.sort ? { sort: "-citedby-count" } : {}));
+      j = await sget("/content/search/scopus", Object.assign({ query, count: 25, start, view: cfg.view }, cfg.f ? { field: cfg.f } : {}, cfg.sort ? { sort: "-citedby-count" } : {}));
     }
     const sr = j["search-results"]; total = +sr["opensearch:totalResults"] || 0;
     const es = arr(sr.entry).filter(e => !e.error);
@@ -323,6 +323,20 @@ async function scopusPapers(id) {
   return { ws: out, total, hasAuthors: out.some(w => w.authorsList.length > 1) };
 }
 
+async function scopusLimited(q) {
+  const out = $("#aout");
+  const orc = q.match(/(\d{4}-\d{4}-\d{4}-\d{3}[\dX])/i);
+  if (orc) { const o = orc[1].toUpperCase(); return showScopusAuthor("", { name: "ORCID " + o, query: `ORCID(${o})`, orcid: o }); }
+  const p = q.trim().split(/\s+/), last = p[p.length - 1], first = p.slice(0, -1).join(" ");
+  const query = first ? `AUTHOR-NAME(${last}, ${first})` : `AUTHOR-NAME(${last})`;
+  const j = await sget("/content/search/scopus", { query, count: 25, sort: "-citedby-count" });
+  const ws = arr(j["search-results"]?.entry).filter(e => !e.error).map(mapS);
+  out.innerHTML = `<div class="hint" style="margin:0 0 10px">Your key does not include Scopus author-profile search, so these are matching <b>documents</b>, not people. To open a full profile with h-index, search by <b>ORCID</b> or <b>Scopus Author ID</b>.</div>` +
+    (ws.length ? ws.map(w => `<div class="card"><div style="flex:1;min-width:240px"><h3>${linkTitle(w)}</h3>
+      <div class="sub">${esc(w.authorships.map(x => x.author.display_name).join(", "))} (first author)</div>
+      <div class="sub">${esc(w.srcLine)}</div></div><div class="pill"><b>${fmt(w.cited_by_count)}</b>citations</div></div>`).join("") : '<div class="muted">No documents found for that name.</div>');
+}
+
 /* ---------- Researcher list ---------- */
 $("#fa").onsubmit = async e => {
   e.preventDefault();
@@ -330,7 +344,9 @@ $("#fa").onsubmit = async e => {
   const out = $("#aout"); out.innerHTML = '<div class="spin">Searching…</div>'; lastNote = "";
   try {
     if (SRC === "scopus") {
-      const list = await scopusAuthorSearch(q);
+      let list;
+      try { list = await scopusAuthorSearch(q); }
+      catch (e) { if (/Scopus 40[13]/.test(e.message)) return scopusLimited(q); throw e; }
       if (list.length === 1 && list[0].direct) return showScopusAuthor(list[0].id, {});
       lastAuthors = list; renderAuthors();
       if (list.length) loadScopusH();
@@ -388,14 +404,14 @@ async function showScopusAuthor(id, hint) {
   const out = $("#aout");
   out.innerHTML = `<button class="ghost back" id="back">← Back to results</button>
     <div class="box"><div class="top"><div><h2 style="margin:0" id="pname">${esc(hint.name || "Scopus author " + id)}</h2>
-      <div class="muted" id="pmeta">${esc([hint.inst, "Scopus ID: " + id, hint.orcid].filter(Boolean).join(" • "))}</div></div>
-      <a href="https://www.scopus.com/authid/detail.uri?authorId=${esc(id)}" target="_blank" rel="noopener">Open in Scopus</a></div>
+      <div class="muted" id="pmeta">${esc([hint.inst, id ? "Scopus ID: " + id : "", hint.orcid ? "ORCID: " + hint.orcid : ""].filter(Boolean).join(" • "))}</div></div>
+      ${id ? `<a href="https://www.scopus.com/authid/detail.uri?authorId=${esc(id)}" target="_blank" rel="noopener">Open in Scopus</a>` : ""}</div>
       <div id="sstats"><div class="spin">Loading metrics…</div></div></div>
     <div id="pbody"><div class="spin">Loading documents…</div></div>`;
   backBtn();
   const [mj, pp] = await Promise.all([
-    sget("/content/author", { author_id: id, view: "ENHANCED" }).then(j => ({ a: arr(j["author-retrieval-response-list"]?.["author-retrieval-response"] ?? j["author-retrieval-response"])[0] })).catch(e => ({ err: e.message })),
-    scopusPapers(id).catch(e => ({ err: e.message }))
+    (id ? sget("/content/author", { author_id: id, view: "ENHANCED" }) : Promise.reject(new Error("Scopus 401"))).then(j => ({ a: arr(j["author-retrieval-response-list"]?.["author-retrieval-response"] ?? j["author-retrieval-response"])[0] })).catch(e => ({ err: e.message })),
+    scopusPapers(hint.query || `AU-ID(${id})`).catch(e => ({ err: e.message }))
   ]);
   const a = mj.a, P = pp.ws || [];
   const hc = computeH(P), off = a ? (+a["h-index"] || 0) : null, h = off != null ? off : hc;
@@ -409,7 +425,7 @@ async function showScopusAuthor(id, hint) {
       <div class="stat"><b>${fmt(cit)}</b><span>${citby != null ? "Citations by " + fmt(citby) + " documents" : "Total citations"}</span></div>
       <div class="stat"><b>${fmt(docsN)}</b><span>Documents</span></div>
       <div class="stat h" id="hTile"><b>${h}</b><span>h-index${off == null ? " (from papers)" : ""} ▾ click for details</span></div></div>
-    ${mj.err ? `<div class="hint">Official Scopus metrics unavailable (${esc(mj.err)}). Numbers are computed from the documents below.</div>` : ""}`;
+    ${mj.err ? `<div class="hint">${/Scopus 40[13]/.test(mj.err) ? "Your key does not include Scopus author profiles, so citations and h-index are computed from the document list below. Co-authors and author position need full author lists, which are not available either." : "Official Scopus metrics unavailable (" + esc(mj.err) + "). Numbers are computed from the documents below."}</div>` : ""}`;
 
   // co-authors
   const co = {};
