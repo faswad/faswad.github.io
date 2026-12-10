@@ -459,7 +459,11 @@ function oaInfoHtml(au) {
     <div style="margin-top:6px"><b>Affiliations:</b> ${aff.length ? aff.join("; ") : "none listed"}</div>
     <div class="muted" style="margin-top:6px;font-size:12px">Source: OpenAlex.</div>`;
 }
-async function oaCited(el, ws, oid) {
+async function oaCited(el, ws, oid, au) {
+  const nm = x => (x || "").toLowerCase().replace(/[^a-z\u0600-\u06ff]/g, ""), names = new Set([au?.display_name, ...(au?.display_name_alternatives || [])].filter(Boolean).map(nm));
+  const orc = (au?.orcid || "").replace("https://orcid.org/", "");
+  const isSelf = w => (w.authorships || []).some(x => { const a2 = x.author || {};
+    return shortId(a2.id) === oid || (orc && (a2.orcid || "").endsWith(orc)) || names.has(nm(a2.display_name)); });
   const top = [...ws].filter(w => w.cited_by_count > 0).sort((x, y) => y.cited_by_count - x.cited_by_count).slice(0, 100);
   if (!top.length) { el.innerHTML = '<div class="muted">No citing documents found.</div>'; return 0; }
   const ids = top.map(w => shortId(w.id)).join("|"), all = []; let total = 0;
@@ -469,9 +473,10 @@ async function oaCited(el, ws, oid) {
   }
   const st = { n: 25, ex: false }, scope = ws.filter(w => w.cited_by_count > 0).length > top.length ? `the ${top.length} most cited works` : "these works";
   const draw = () => {
-    const L = all.filter(w => !st.ex || !(w.authorships || []).some(x => shortId(x.author?.id) === oid));
+    const selfN = all.filter(isSelf).length, L = all.filter(w => !st.ex || !isSelf(w));
     el.innerHTML = `<div class="top" style="margin-bottom:8px"><div class="muted">${fmt(total)} documents cite ${scope} (OpenAlex). Showing ${fmt(Math.min(st.n, L.length))} of ${fmt(L.length)} loaded, newest first.</div>
       <label><input type="checkbox" id="exself" ${st.ex ? "checked" : ""}> Exclude self-citations</label></div>
+      <div class="hint" style="margin:0 0 8px">${selfN ? `${fmt(selfN)} of the ${fmt(all.length)} loaded citing documents are self-citations (the researcher is among their authors).` : "No self-citations were found among the loaded citing documents, so excluding them changes nothing."}</div>
       ${L.slice(0, st.n).map(w => { const au = (w.authorships || []).map(x => x.author?.display_name).filter(Boolean);
         return `<div class="doc"><div style="flex:1;min-width:0"><div class="dtitle"><a href="${esc(w.doi || w.id)}" target="_blank" rel="noopener">${esc(w.display_name || "Untitled")}</a></div>
         <div class="dauth">${esc(au.slice(0, 4).join(", "))}${au.length > 4 ? " et al." : ""}</div>
@@ -629,7 +634,7 @@ async function showScopusAuthor(id, hint) {
         const b = document.querySelector('#pbody .tab[data-p="top"]'); if (b) b.textContent = `Topics (${tl.length})`;
       }
     }
-    if (citBox) { const tot = await oaCited(citBox, ws, oid); const b = document.querySelector('#pbody .tab[data-p="cit"]'); if (b && tot) b.textContent = `Cited by (${fmt(tot)})`; }
+    if (citBox) { const tot = await oaCited(citBox, ws, oid, au); const b = document.querySelector('#pbody .tab[data-p="cit"]'); if (b && tot) b.textContent = `Cited by (${fmt(tot)})`; }
   } catch (e) { if (citBox && citBox.querySelector(".spin")) citBox.innerHTML = '<div class="muted">Cited by is not available right now.</div>'; }
 }
 
@@ -674,7 +679,7 @@ async function showOAAuthor(a) {
     $("#oaX").innerHTML = `<div class="box"><h2 style="margin-top:0">About this researcher</h2>${oaInfoHtml(a)}</div>
       <div class="box">${oaPosHtml(wsx, id)}</div>
       <div class="box"><h2 style="margin-top:0">Cited by</h2><div id="oaCit"><div class="spin">Loading…</div></div></div>`;
-    await oaCited($("#oaCit"), wsx, id);
+    await oaCited($("#oaCit"), wsx, id, a);
   } catch (e) { const x = $("#oaX"); if (x) x.innerHTML = ""; }
 }
 
