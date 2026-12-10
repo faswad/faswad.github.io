@@ -11,7 +11,7 @@
 header{padding:28px 20px 8px;max-width:1000px;margin:auto}
 h1{margin:0;font-size:26px}header p{margin:4px 0 0;color:var(--mut)}
 main{max-width:1000px;margin:auto;padding:12px 20px 60px}
-.tabs{display:flex;gap:8px;margin:14px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .tab{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer;font:inherit}
 .tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
@@ -65,6 +65,14 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
 .c1{background:var(--acc)}.c2{background:var(--bar)}.c3{background:#9aa6c4}.c4{background:var(--line)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 .bar{height:10px;background:var(--bar);border-radius:5px}
+.scr{overflow:auto;max-height:460px;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.scr table{margin:0}.scr th{position:sticky;top:0;background:var(--card)}
+.cmpx{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--acc2)}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip button{border:0;background:none;cursor:pointer;color:var(--mut)}
+.mbar{height:6px;border-radius:3px;margin-top:4px}
+.exps{display:inline-flex;gap:6px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -90,6 +98,7 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
   <div class="tabs">
     <button class="tab on" data-t="authors">Researchers</button>
     <button class="tab" data-t="works">Articles</button>
+    <button class="tab" data-t="compare">Compare</button>
   </div>
 
   <section id="authors">
@@ -135,6 +144,17 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
     </div>
     <div id="wout"></div>
   </section>
+  <section id="compare" hidden>
+    <div class="box">
+      <form id="fc">
+        <input type="text" id="cq" placeholder="Add a researcher to compare: name or ORCID" autocomplete="off">
+        <button class="go">Search</button>
+      </form>
+      <div class="hint">Add 2 to 4 researchers. Numbers come from OpenAlex, so they can differ from Scopus. You can also press "+ Compare" on any researcher's page.</div>
+      <div id="cres"></div>
+    </div>
+    <div id="cout"></div>
+  </section>
 </main>
 <footer>Scopus data comes straight from Elsevier using your own API key, which is stored only in this browser and never in the website files. Scopus author search and metrics may be refused outside your university network or without the right access. OpenAlex numbers can differ from Scopus.</footer>
 
@@ -173,6 +193,7 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
   $("#authors").hidden = b.dataset.t !== "authors";
   $("#works").hidden = b.dataset.t !== "works";
+  $("#compare").hidden = b.dataset.t !== "compare";
 });
 
 /* ---------- API helpers ---------- */
@@ -231,6 +252,94 @@ function csv(ws, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- export (RIS, BibTeX), h-index graph, citation overview, preprints ---------- */
+const dlFile = (text, name, mime) => {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: mime + ";charset=utf-8" })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+const cleanDoi = d => (d || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
+const authNames = w => (w.authorsList && w.authorsList.length ? w.authorsList.map(x => x.name) : (w.authorships || []).map(x => x.author?.display_name)).filter(Boolean);
+function toRis(ws) {
+  return ws.map(w => {
+    const ty = /chapter/i.test(w.type) ? "CHAP" : /conference|proceeding/i.test(w.type) ? "CPAPER" : /preprint/i.test(w.type) ? "GEN" : /^book$/i.test(w.type) ? "BOOK" : "JOUR";
+    const L = ["TY  - " + ty]; authNames(w).forEach(a => L.push("AU  - " + a)); L.push("TI  - " + w.display_name);
+    const src = w.primary_location?.source?.display_name; if (src) L.push("T2  - " + src);
+    if (w.publication_year) L.push("PY  - " + w.publication_year);
+    const d = cleanDoi(w.doi); if (d) L.push("DO  - " + d);
+    const u = w.doi || w.link; if (u) L.push("UR  - " + u);
+    L.push("ER  - "); return L.join("\r\n");
+  }).join("\r\n\r\n") + "\r\n";
+}
+function toBib(ws) {
+  const used = {}, b = v => String(v ?? "").replace(/[{}]/g, "").replace(/([&%$#_])/g, "\\$1");
+  return ws.map(w => {
+    const au = authNames(w), first = (au[0] || "anon"), tk = first.trim().split(/\s+/), sur = first.includes(",") ? first.split(",")[0] : (/^[A-Z]\.?$/.test(tk[tk.length - 1]) && tk.length > 1 ? tk[0] : tk[tk.length - 1]);
+    let key = (sur + (w.publication_year || "") + (w.display_name || "").split(/\s+/)[0]).toLowerCase().replace(/[^a-z0-9]/g, "") || "ref";
+    if (used[key]) key += "_" + (++used[key]); else used[key] = 1;
+    const type = /chapter/i.test(w.type) ? "incollection" : /conference|proceeding/i.test(w.type) ? "inproceedings" : /preprint/i.test(w.type) ? "misc" : "article";
+    const src = w.primary_location?.source?.display_name, f = [`  title = {${b(w.display_name)}}`];
+    if (au.length) f.push(`  author = {${au.map(b).join(" and ")}}`);
+    if (src) f.push(`  ${type === "article" ? "journal" : type === "misc" ? "howpublished" : "booktitle"} = {${b(src)}}`);
+    if (w.publication_year) f.push(`  year = {${w.publication_year}}`);
+    const d = cleanDoi(w.doi); if (d) f.push(`  doi = {${d}}`);
+    const u = w.doi || w.link; if (u) f.push(`  url = {${u}}`);
+    return `@${type}{${key},\n${f.join(",\n")}\n}`;
+  }).join("\n\n") + "\n";
+}
+const expHtml = id => `<span class="exps"><button class="ghost" id="${id}csv">CSV</button><button class="ghost" id="${id}ris">RIS</button><button class="ghost" id="${id}bib">BibTeX</button></span>`;
+function wireExp(id, getWs, base) {
+  const set = (x, f) => { const el = $("#" + id + x); if (el) el.onclick = f; };
+  set("csv", () => csv(getWs(), base + ".csv"));
+  set("ris", () => dlFile(toRis(getWs()), base + ".ris", "application/x-research-info-systems"));
+  set("bib", () => dlFile(toBib(getWs()), base + ".bib", "application/x-bibtex"));
+}
+function hGraph(ws, h) {
+  const L = ws.slice(0, Math.min(ws.length, Math.max(30, h * 3), 80)); if (L.length < 2) return "";
+  const W = 640, H = 270, ml = 44, mr = 12, mt = 14, mb = 34, iw = W - ml - mr, ih = H - mt - mb;
+  const mx = Math.max(L[0].cited_by_count, L.length, 1), bw = iw / L.length, y = v => mt + ih - v / mx * ih;
+  const bars = L.map((w, i) => `<rect x="${(ml + i * bw + 1).toFixed(1)}" y="${y(w.cited_by_count).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(mt + ih - y(w.cited_by_count)).toFixed(1)}" style="fill:${i < h ? "var(--acc)" : "var(--bar)"};opacity:${i < h ? 1 : .55}"><title>#${i + 1} ${esc(w.display_name)} (${w.cited_by_count} citations)</title></rect>`).join("");
+  const diag = L.map((_, i) => `${(ml + (i + .5) * bw).toFixed(1)},${y(i + 1).toFixed(1)}`).join(" "), hx = ml + h * bw;
+  const ticks = [0, Math.round(mx / 2), mx].map(v => `<line x1="${ml}" x2="${W - mr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" style="stroke:var(--line)"/><text x="${ml - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:var(--mut)">${v}</text>`).join("");
+  return `<h2>h-index graph</h2>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Papers ranked by number of citations">${ticks}${bars}<polyline points="${diag}" fill="none" stroke-dasharray="4 3" style="stroke:var(--mut)"/>
+    ${h ? `<line x1="${hx.toFixed(1)}" x2="${hx.toFixed(1)}" y1="${mt}" y2="${mt + ih}" stroke-width="1.5" style="stroke:var(--acc)"/><text x="${(hx + 4).toFixed(1)}" y="${mt + 12}" font-size="12" style="fill:var(--acc)">h = ${h}</text>` : ""}
+    <text x="${ml}" y="${H - 8}" font-size="11" style="fill:var(--mut)">Paper rank (1 = most cited)</text><text x="${W - mr}" y="${H - 8}" text-anchor="end" font-size="11" style="fill:var(--mut)">${L.length} papers shown</text></svg>
+    <div class="muted" style="font-size:13px">Each bar is one paper, ranked by citations. The dashed line shows citations = rank, and h is the last rank where a bar still reaches it. The ${h} darker bars are the h-core.</div>`;
+}
+async function oaOverviewInto(el, oid) {
+  const ws = [];
+  for (let pg = 1; pg <= 2; pg++) {
+    const d = await oget(`/works?filter=author.id:${oid}&sort=cited_by_count:desc&per-page=200&page=${pg}&select=id,display_name,publication_year,cited_by_count,counts_by_year,doi`);
+    ws.push(...(d.results || [])); if ((d.results || []).length < 200) break;
+  }
+  const Y = new Date().getFullYear(), yrs = []; for (let y = Y - 5; y <= Y; y++) yrs.push(y);
+  const rows = ws.filter(w => w.cited_by_count > 0).map(w => {
+    const m = {}; (w.counts_by_year || []).forEach(c => m[c.year] = c.cited_by_count);
+    return { w, m, before: Math.max(0, w.cited_by_count - yrs.reduce((s, y) => s + (m[y] || 0), 0)) };
+  });
+  if (!rows.length) { el.innerHTML = '<div class="muted">No cited documents found.</div>'; return 0; }
+  const tot = { before: 0, all: 0 }; yrs.forEach(y => tot[y] = 0);
+  rows.forEach(r => { tot.before += r.before; tot.all += r.w.cited_by_count; yrs.forEach(y => tot[y] += r.m[y] || 0); });
+  el.innerHTML = `<div class="hint" style="margin:0 0 8px">Citations of each document in each year, from OpenAlex (it keeps roughly the last 10 years of yearly counts). "Before ${Y - 5}" is the total minus the years shown.</div>
+    <div class="scr"><table><tr><th>Document</th><th>Year</th><th class="n">Before ${Y - 5}</th>${yrs.map(y => `<th class="n">${y}</th>`).join("")}<th class="n">Total</th></tr>
+    <tr><th>Total</th><th></th><th class="n">${fmt(tot.before)}</th>${yrs.map(y => `<th class="n">${fmt(tot[y])}</th>`).join("")}<th class="n">${fmt(tot.all)}</th></tr>
+    ${rows.map(r => `<tr><td>${linkTitle(r.w)}</td><td>${r.w.publication_year || ""}</td><td class="n">${fmt(r.before)}</td>${yrs.map(y => `<td class="n">${r.m[y] ? fmt(r.m[y]) : "–"}</td>`).join("")}<td class="n"><b>${fmt(r.w.cited_by_count)}</b></td></tr>`).join("")}</table></div>`;
+  return rows.length;
+}
+async function oaPreprintsInto(el, oid) {
+  const d = await oget(`/works?filter=author.id:${oid},type:preprint&sort=publication_date:desc&per-page=100&select=id,display_name,publication_year,doi,cited_by_count,primary_location,authorships`);
+  const L = d.results || [], total = d.meta?.count ?? L.length;
+  if (!L.length) { el.innerHTML = '<div class="muted">No preprints found for this researcher in OpenAlex.</div>'; return 0; }
+  el.innerHTML = `<div class="hint" style="margin:0 0 8px">${fmt(total)} preprints (OpenAlex), newest first.</div>` + L.map(w => {
+    const au = (w.authorships || []).map(x => x.author?.display_name).filter(Boolean);
+    return `<div class="doc"><div style="flex:1;min-width:0"><div class="dtype">Preprint</div><div class="dtitle">${linkTitle(w)}</div>
+      <div class="dauth">${esc(au.slice(0, 6).join(", "))}${au.length > 6 ? " et al." : ""}</div>
+      <div class="dsrc">${esc([w.primary_location?.source?.display_name, w.publication_year].filter(Boolean).join(", "))}</div></div>
+      <div class="dcit"><b>${fmt(w.cited_by_count)}</b>Citations</div></div>`;
+  }).join("");
+  return total;
 }
 
 /* ---------- Scopus data ---------- */
@@ -521,12 +630,12 @@ async function showScopusAuthor(id, hint) {
   P.forEach(w => w.authorsList.forEach(x => { if (x.id && x.id !== id) { (co[x.id] ??= { id: x.id, name: x.name, n: 0 }).n++; } }));
   const coList = Object.values(co).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
 
-  const tabs = [["docs", `Documents (${fmt(docsN)})`], ["imp", "Impact"], ["cit", "Cited by"], ["co", "Co-authors" + (coList.length ? ` (${coList.length})` : "")], ["top", "Topics" + (areas.length ? ` (${areas.length})` : "")]];
+  const tabs = [["docs", `Documents (${fmt(docsN)})`], ["imp", "Impact"], ["cit", "Cited by"], ["ovw", "Citation overview"], ["pre", "Preprints"], ["co", "Co-authors" + (coList.length ? ` (${coList.length})` : "")], ["top", "Topics" + (areas.length ? ` (${areas.length})` : "")]];
   $("#pbody").innerHTML = `<div class="tabs">${tabs.map(([k, l], i) => `<button class="tab ${i ? "" : "on"}" data-p="${k}">${esc(l)}</button>`).join("")}</div>
-    <div class="box" id="p-docs"></div><div class="box" id="p-imp" hidden></div><div class="box" id="p-cit" hidden><div class="spin">Loading from OpenAlex…</div></div><div class="box" id="p-co" hidden></div><div class="box" id="p-top" hidden></div>`;
+    <div class="box" id="p-docs"></div><div class="box" id="p-imp" hidden></div><div class="box" id="p-cit" hidden><div class="spin">Loading from OpenAlex…</div></div><div class="box" id="p-ovw" hidden><div class="spin">Loading from OpenAlex…</div></div><div class="box" id="p-pre" hidden><div class="spin">Loading from OpenAlex…</div></div><div class="box" id="p-co" hidden></div><div class="box" id="p-top" hidden></div>`;
   const showPanel = k => {
     document.querySelectorAll("#pbody .tab").forEach(x => x.classList.toggle("on", x.dataset.p === k));
-    ["docs", "imp", "cit", "co", "top"].forEach(p => $("#p-" + p).hidden = p !== k);
+    ["docs", "imp", "cit", "ovw", "pre", "co", "top"].forEach(p => $("#p-" + p).hidden = p !== k);
   };
   document.querySelectorAll("#pbody .tab").forEach(b => b.onclick = () => showPanel(b.dataset.p));
   $("#hTile").onclick = () => { showPanel("imp"); $("#pbody").scrollIntoView({ behavior: "smooth", block: "start" }); };
@@ -545,7 +654,7 @@ async function showScopusAuthor(id, hint) {
           <div class="opts" style="margin:0"><label>Sort by <select id="dsort">
             <option value="date">Date (newest)</option><option value="old">Date (oldest)</option><option value="cited">Cited by (highest)</option><option value="title">Title (A-Z)</option></select></label>
           <label>Display <select id="dsize"><option>10</option><option>25</option><option>50</option></select> results</label></div>
-          <button class="ghost" id="dcsv">Export all (CSV)</button></div>
+          <span class="muted" style="font-size:13px">Export all:</span> ${expHtml("dx")}</div>
         ${slice.map((w, i) => `<div class="doc"><div style="flex:1;min-width:0">
           <div class="dtype">${esc(w.type)}${w.oa ? " • Open access" : ""}</div>
           <div class="dtitle">${linkTitle(w)}</div>
@@ -560,7 +669,7 @@ async function showScopusAuthor(id, hint) {
       $("#dsort").value = st.sort; $("#dsize").value = st.size;
       $("#dsort").onchange = e => { st.sort = e.target.value; st.page = 0; renderDocs(); };
       $("#dsize").onchange = e => { st.size = +e.target.value; st.page = 0; renderDocs(); };
-      $("#dcsv").onclick = () => csv(P, "scopus_" + id + "_documents.csv");
+      wireExp("dx", () => P, "scopus_" + (id || "profile") + "_documents");
       document.querySelectorAll("#p-docs .pager button").forEach(b => b.onclick = () => { st.page = +b.dataset.pg; renderDocs(); });
       document.querySelectorAll("#p-docs .abs").forEach(l => l.onclick = ev => { ev.preventDefault(); const d = l.nextElementSibling; d.hidden = !d.hidden; l.textContent = d.hidden ? "Show abstract" : "Hide abstract"; });
     };
@@ -586,6 +695,7 @@ async function showScopusAuthor(id, hint) {
         <div class="hint">Field-weighted citation impact (FWCI) is only shown on the Scopus website, not in its API.</div>`;
     } else posHtml = `<div class="hint" id="posHint">Author position and co-authors need full author lists, which your key could not retrieve.</div>`;
     $("#p-imp").innerHTML = `<div class="hbox2">${hExplain(P, hc, note)}</div>
+      ${hGraph(P, hc)}
       <h2>Document &amp; citation trends</h2>
       ${barChart(P, () => 1, "Documents per year")}
       ${barChart(P, w => w.cited_by_count, "Citations of these documents, by publication year of the document")}
@@ -606,7 +716,7 @@ async function showScopusAuthor(id, hint) {
   let oid = hint.src === "hyb" ? hint.id : "";
   try { if (!oid && hint.orcid) oid = shortId((await oget("/authors/orcid:" + hint.orcid)).id); } catch (e) { /* no match */ }
   const citBox = $("#p-cit");
-  if (!oid) { if (citBox) citBox.innerHTML = '<div class="muted">The Cited by list needs an ORCID or an OpenAlex match for this researcher. Search by ORCID or by name to get it.</div>'; return; }
+  if (!oid) { ["#p-cit", "#p-ovw", "#p-pre"].forEach(q => { const el = $(q); if (el) el.innerHTML = '<div class="muted">This section needs an ORCID or an OpenAlex match for this researcher. Search by ORCID or by name to get it.</div>'; }); return; }
   try {
     const [au, ws] = await Promise.all([oget("/authors/" + oid).catch(() => null), oaLoadWorks(oid)]);
     if (au && $("#infoRow")) {
@@ -634,6 +744,9 @@ async function showScopusAuthor(id, hint) {
         const b = document.querySelector('#pbody .tab[data-p="top"]'); if (b) b.textContent = `Topics (${tl.length})`;
       }
     }
+    if (au && $("#infoRow")) { $("#infoRow").insertAdjacentHTML("beforeend", ' <button class="ghost" id="cmpBtn" style="margin-left:8px">+ Compare</button>'); wireCmp("#cmpBtn", () => au); }
+    oaOverviewInto($("#p-ovw"), oid).catch(() => { const el = $("#p-ovw"); if (el) el.innerHTML = '<div class="muted">Citation overview is not available right now.</div>'; });
+    oaPreprintsInto($("#p-pre"), oid).then(n => { const b = document.querySelector('#pbody .tab[data-p="pre"]'); if (b) b.textContent = `Preprints (${n})`; }).catch(() => { const el = $("#p-pre"); if (el) el.innerHTML = '<div class="muted">Preprints are not available right now.</div>'; });
     if (citBox) { const tot = await oaCited(citBox, ws, oid, au); const b = document.querySelector('#pbody .tab[data-p="cit"]'); if (b && tot) b.textContent = `Cited by (${fmt(tot)})`; }
   } catch (e) { if (citBox && citBox.querySelector(".spin")) citBox.innerHTML = '<div class="muted">Cited by is not available right now.</div>'; }
 }
@@ -648,7 +761,7 @@ async function showOAAuthor(a) {
     <button class="ghost back" id="back">← Back to results</button>
     <div class="box">
       <div class="top"><div><h2 style="margin:0">${esc(a.display_name)}</h2><div class="muted">${esc(oaInst(a))}</div></div>
-        <div>${a.orcid ? `<a href="${esc(a.orcid)}" target="_blank" rel="noopener">ORCID</a> · ` : ""}<a href="${esc(a.id)}" target="_blank" rel="noopener">OpenAlex</a></div></div>
+        <div>${a.orcid ? `<a href="${esc(a.orcid)}" target="_blank" rel="noopener">ORCID</a> · ` : ""}<a href="${esc(a.id)}" target="_blank" rel="noopener">OpenAlex</a> <button class="ghost" id="cmpBtn" style="margin-left:8px">+ Compare</button></div></div>
       <div class="stats">
         <div class="stat h" id="hTile"><b>${fmt(s.h_index)}</b><span>h-index ▾ click for details</span></div>
         <div class="stat"><b>${fmt(s.i10_index)}</b><span>i10-index</span></div>
@@ -662,23 +775,27 @@ async function showOAAuthor(a) {
         <div class="axis"><span>${years[0].year}</span><span>${years[years.length - 1].year}</span></div>` : ""}
     </div>
     <div class="box hbox" id="hbox" hidden><div class="spin">Loading papers…</div></div>
-    <div class="box"><div class="top"><h2 style="margin:0">Most cited papers</h2><button class="ghost" id="csvA" hidden>Download CSV</button></div>
+    <div class="box"><div class="top"><h2 style="margin:0">Most cited papers</h2><span id="expA" hidden>${expHtml("xa")}</span></div>
       <div id="wl" class="spin">Loading papers…</div></div>
     <div id="oaX"></div>`;
-  backBtn(); wireH();
+  backBtn(); wireH(); wireCmp("#cmpBtn", () => a);
   try {
     const d = await oget("/works?filter=author.id:" + id + "&sort=cited_by_count:desc&per-page=100&select=id,display_name,publication_year,cited_by_count,doi,type,primary_location,authorships");
     const ws = d.results || [], h = s.h_index != null ? s.h_index : computeH(ws);
-    $("#hbox").innerHTML = hExplain(ws, h, "Calculated from OpenAlex data, which can differ from Scopus.");
+    $("#hbox").innerHTML = hExplain(ws, h, "Calculated from OpenAlex data, which can differ from Scopus.") + hGraph(ws, h);
     $("#wl").className = "";
     $("#wl").innerHTML = ws.length ? papersTable(ws, h, 50) + (ws.length > 50 ? '<div class="muted" style="margin-top:6px">Showing the top 50; the CSV has up to 100.</div>' : "") : "No papers found.";
-    if (ws.length) { $("#csvA").hidden = false; $("#csvA").onclick = () => csv(ws, a.display_name.replace(/\W+/g, "_") + "_papers.csv"); }
+    if (ws.length) { $("#expA").hidden = false; wireExp("xa", () => ws, a.display_name.replace(/\W+/g, "_") + "_papers"); }
   } catch (err) { $("#wl").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; $("#hbox").innerHTML = ""; }
   try {
     const wsx = await oaLoadWorks(id);
     $("#oaX").innerHTML = `<div class="box"><h2 style="margin-top:0">About this researcher</h2>${oaInfoHtml(a)}</div>
       <div class="box">${oaPosHtml(wsx, id)}</div>
-      <div class="box"><h2 style="margin-top:0">Cited by</h2><div id="oaCit"><div class="spin">Loading…</div></div></div>`;
+      <div class="box"><h2 style="margin-top:0">Cited by</h2><div id="oaCit"><div class="spin">Loading…</div></div></div>
+      <div class="box"><h2 style="margin-top:0">Citation overview</h2><div id="oaOvw"><div class="spin">Loading…</div></div></div>
+      <div class="box"><h2 style="margin-top:0">Preprints</h2><div id="oaPre"><div class="spin">Loading…</div></div></div>`;
+    oaOverviewInto($("#oaOvw"), id).catch(() => { const el = $("#oaOvw"); if (el) el.innerHTML = '<div class="muted">Not available right now.</div>'; });
+    oaPreprintsInto($("#oaPre"), id).catch(() => { const el = $("#oaPre"); if (el) el.innerHTML = '<div class="muted">Not available right now.</div>'; });
     await oaCited($("#oaCit"), wsx, id, a);
   } catch (e) { const x = $("#oaX"); if (x) x.innerHTML = ""; }
 }
@@ -718,7 +835,7 @@ async function loadWorks() {
     wstate.items = wstate.items.concat(r.items); wstate.total = r.total;
     if (!wstate.items.length) { out.innerHTML = '<div class="muted">No articles found.</div>'; return; }
     out.innerHTML = `<div class="top" style="margin-bottom:8px"><span class="muted">${fmt(wstate.total)} results (showing ${wstate.items.length})</span>
-      <button class="ghost" id="csvW">Download CSV</button></div>` +
+      ${expHtml("xw")}</div>` +
       wstate.items.map(w => `<div class="card"><div style="flex:1;min-width:240px">
         <h3>${linkTitle(w)}</h3>
         <div class="sub">${w.authorships.slice(0, 6).map(x => x.author?.id
@@ -726,7 +843,7 @@ async function loadWorks() {
         <div class="sub">${esc(w.primary_location?.source?.display_name || "")} · ${w.publication_year || ""} · ${esc(w.type || "")}</div></div>
         <div class="pill"><b>${fmt(w.cited_by_count)}</b>citations</div></div>`).join("") +
       (wstate.items.length < wstate.total ? '<button class="ghost" id="more">Load more</button>' : "");
-    $("#csvW").onclick = () => csv(wstate.items, "articles.csv");
+    wireExp("xw", () => wstate.items, "articles");
     if ($("#more")) $("#more").onclick = () => { wstate.page++; $("#more").textContent = "Loading…"; loadWorks(); };
     document.querySelectorAll("#wout .au").forEach(l => l.onclick = async ev => {
       ev.preventDefault();
@@ -737,6 +854,63 @@ async function loadWorks() {
     });
   } catch (err) { out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
 }
+/* ---------- Compare researchers ---------- */
+const CMP = [], CMP_COL = ["#2f5bea", "#e0623a", "#1f9d6b", "#a44bd1"];
+function paintCmpTab() { const t = document.querySelector('.tabs [data-t="compare"]'); if (t) t.textContent = CMP.length ? `Compare (${CMP.length})` : "Compare"; }
+function addCompare(a) {
+  if (!a || CMP.some(x => x.id === a.id)) return "dup"; if (CMP.length >= 4) return "full";
+  CMP.push(a); paintCmpTab(); renderCompare(); return "ok";
+}
+function wireCmp(sel, getA) {
+  const b = $(sel); if (!b) return;
+  b.onclick = () => { const r = addCompare(getA()); b.textContent = r === "full" ? "Comparison is full (4)" : "Added ✓ see the Compare tab"; };
+}
+function renderCompare() {
+  const out = $("#cout"); if (!out) return;
+  if (!CMP.length) { out.innerHTML = ""; return; }
+  const chips = `<div class="cmpx">${CMP.map((a, i) => `<span class="chip"><i style="background:${CMP_COL[i]}"></i>${esc(a.display_name)}<button data-r="${i}" title="Remove">✕</button></span>`).join("")}<button class="ghost" id="cclear">Clear all</button></div>`;
+  const wire = () => {
+    out.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { CMP.splice(+b.dataset.r, 1); paintCmpTab(); renderCompare(); });
+    const c = $("#cclear"); if (c) c.onclick = () => { CMP.length = 0; paintCmpTab(); renderCompare(); };
+  };
+  if (CMP.length < 2) { out.innerHTML = `<div class="box">${chips}<div class="muted">Add at least one more researcher to compare.</div></div>`; wire(); return; }
+  const Y = new Date().getFullYear(), val = (f, a) => +f(a) || 0;
+  const rec = a => (a.counts_by_year || []).filter(c => c.year >= Y - 4).reduce((s, c) => s + c.cited_by_count, 0);
+  const metrics = [["h-index", a => a.summary_stats?.h_index], ["i10-index", a => a.summary_stats?.i10_index], ["Total citations", a => a.cited_by_count],
+    [`Citations ${Y - 4}–${Y}`, rec], ["Publications", a => a.works_count], ["2-year mean citedness", a => a.summary_stats?.["2yr_mean_citedness"]]];
+  const rows = metrics.map(([n, f]) => { const mx = Math.max(0, ...CMP.map(a => val(f, a)));
+    return `<tr><th>${esc(n)}</th>${CMP.map((a, i) => { const v = val(f, a);
+      return `<td${v === mx && mx > 0 ? ' style="font-weight:700"' : ""}>${n.startsWith("2-year") ? v.toFixed(2) : fmt(v)}<div class="mbar" style="width:${mx ? Math.max(2, v / mx * 100) : 0}%;background:${CMP_COL[i]}"></div></td>`; }).join("")}</tr>`; }).join("");
+  const yearsAll = CMP.flatMap(a => (a.counts_by_year || []).map(c => c.year));
+  let chart = "";
+  if (yearsAll.length) {
+    const y0 = Math.min(...yearsAll), y1 = Math.max(...yearsAll), n = Math.max(1, y1 - y0);
+    const mxv = Math.max(1, ...CMP.flatMap(a => (a.counts_by_year || []).map(c => c.cited_by_count)));
+    const W = 640, H = 250, ml = 44, mr = 12, mt = 12, mb = 30, X = y => ml + (y - y0) / n * (W - ml - mr), Yp = v => mt + (H - mt - mb) * (1 - v / mxv);
+    const lines = CMP.map((a, i) => { const pts = (a.counts_by_year || []).slice().sort((p, q) => p.year - q.year);
+      return `<polyline fill="none" stroke-width="2.2" stroke="${CMP_COL[i]}" points="${pts.map(c => `${X(c.year).toFixed(1)},${Yp(c.cited_by_count).toFixed(1)}`).join(" ")}"/>` +
+        pts.map(c => `<circle r="3" cx="${X(c.year).toFixed(1)}" cy="${Yp(c.cited_by_count).toFixed(1)}" fill="${CMP_COL[i]}"><title>${esc(a.display_name)} ${c.year}: ${fmt(c.cited_by_count)}</title></circle>`).join(""); }).join("");
+    const grid = [0, Math.round(mxv / 2), mxv].map(v => `<line x1="${ml}" x2="${W - mr}" y1="${Yp(v).toFixed(1)}" y2="${Yp(v).toFixed(1)}" style="stroke:var(--line)"/><text x="${ml - 6}" y="${(Yp(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:var(--mut)">${fmt(v)}</text>`).join("");
+    chart = `<h2>Citations per year</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Citations per year">${grid}${lines}<text x="${ml}" y="${H - 8}" font-size="11" style="fill:var(--mut)">${y0}</text><text x="${W - mr}" y="${H - 8}" text-anchor="end" font-size="11" style="fill:var(--mut)">${y1}</text></svg>`;
+  }
+  out.innerHTML = `<div class="box">${chips}
+    <div class="scr" style="max-height:none"><table><tr><th></th>${CMP.map((a, i) => `<th><span class="chip"><i style="background:${CMP_COL[i]}"></i>${esc(a.display_name)}</span></th>`).join("")}</tr>
+    <tr><th>Institution</th>${CMP.map(a => `<td>${esc(oaInst(a))}</td>`).join("")}</tr>${rows}
+    <tr><th>Main topics</th>${CMP.map(a => `<td>${esc((a.topics || a.x_concepts || []).slice(0, 3).map(t => t.display_name).join("; ") || "–")}</td>`).join("")}</tr></table></div>
+    ${chart}<div class="muted" style="font-size:13px;margin-top:8px">Source: OpenAlex. The best value in each row is in bold.</div></div>`;
+  wire();
+}
+$("#fc").onsubmit = async e => {
+  e.preventDefault(); const q = $("#cq").value.trim(); if (!q) return;
+  const box = $("#cres"); box.innerHTML = '<div class="spin">Searching…</div>';
+  try {
+    const orc = q.match(/(\d{4}-\d{4}-\d{4}-\d{3}[\dX])/i);
+    const list = orc ? [await oget("/authors/orcid:" + orc[1].toUpperCase())] : ((await oget("/authors?search=" + encodeURIComponent(q) + "&per-page=8")).results || []);
+    box.innerHTML = list.length ? list.map((a, i) => `<div class="card"><div style="flex:1;min-width:200px"><h3>${esc(a.display_name)}</h3>
+      <div class="sub">${esc(oaInst(a))} · h-index ${a.summary_stats?.h_index ?? "–"} · ${fmt(a.cited_by_count)} citations</div></div><button class="ghost" data-a="${i}">+ Add</button></div>`).join("") : '<div class="muted">No researchers found.</div>';
+    box.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const r = addCompare(list[+b.dataset.a]); b.textContent = r === "ok" ? "Added ✓" : r === "dup" ? "Already added" : "Full (4)"; b.disabled = true; });
+  } catch (err) { box.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
+};
 </script>
 </body>
 </html>
