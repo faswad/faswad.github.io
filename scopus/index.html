@@ -338,7 +338,7 @@ async function scopusLimited(q) {
     });
     if (rs.length) {
       lastAuthors = rs;
-      lastNote = "Your Scopus key cannot search authors, so people are found through OpenAlex (free). Cards show OpenAlex numbers; researchers marked \u2713 Scopus open a full Scopus profile (documents, citations, h-index from Scopus data) when clicked.";
+      lastNote = "Your Scopus key cannot search authors, so people are found through OpenAlex (free). Cards show OpenAlex numbers; researchers marked \u2713 open a full Scopus profile (documents, citations, h-index from Scopus data) when clicked; the others open an OpenAlex profile.";
       return renderAuthors();
     }
   } catch (e) { /* fall back to document list below */ }
@@ -391,7 +391,7 @@ function renderAuthors() {
     (list.length ? list.map(a => `
     <div class="card click" data-i="${esc(a.id)}">
       <div><h3>${esc(a.name)}</h3>
-      <div class="sub">${esc(a.inst)}${a.orcid ? " · ORCID " + esc(a.orcid) : ""}${a.src === "hyb" ? (a.sid ? ' · <b style="color:#0a7a3b">\u2713 Scopus ID ' + esc(a.sid) + '</b>' : " · no Scopus ID listed") : ""}</div>
+      <div class="sub">${esc(a.inst)}${a.orcid ? " · ORCID " + esc(a.orcid) : ""}${a.src === "hyb" ? (a.sid ? ' · <b style="color:#0a7a3b">\u2713 Scopus ID ' + esc(a.sid) + '</b>' : a.orcid ? ' · <b style="color:#0a7a3b">\u2713 opens Scopus profile via ORCID</b>' : " · OpenAlex profile only") : ""}</div>
       ${a.areas?.length ? `<div class="sub">${a.areas.map(esc).join(" · ")}</div>` : ""}</div>
       <div class="pills">
         <div class="pill"><b>${a.h == null ? "–" : fmt(a.h)}</b>h-index</div>
@@ -402,7 +402,14 @@ function renderAuthors() {
   document.querySelectorAll("#aout .card").forEach(c => c.onclick = async () => {
     const a = lastAuthors.find(x => x.id === c.dataset.i);
     $("#aout").innerHTML = '<div class="spin">Loading profile…</div>';
-    try { (a.src === "scopus" || (a.src === "hyb" && a.sid)) ? await showScopusAuthor(a.sid || a.id, a) : showOAAuthor(await oget("/authors/" + a.id)); }
+    try {
+      if (a.src === "scopus" || (a.src === "hyb" && a.sid)) await showScopusAuthor(a.sid || a.id, a);
+      else if (a.src === "hyb" && a.orcid) {
+        const q = `ORCID(${a.orcid})`, j = await sget("/content/search/scopus", { query: q, count: 1 }).catch(() => null);
+        if (j && +j["search-results"]?.["opensearch:totalResults"] > 0) await showScopusAuthor("", { ...a, query: q });
+        else showOAAuthor(await oget("/authors/" + a.id));
+      } else showOAAuthor(await oget("/authors/" + a.id));
+    }
     catch (err) { $("#aout").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
   });
 }
