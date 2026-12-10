@@ -232,7 +232,7 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
 
 /* ---------- optional research statistics (consent required) ---------- */
 // Fill these two values after creating the Supabase project (see the setup notes). Empty = nothing is ever sent.
-const LOGCFG = { url: "", key: "" };
+const LOGCFG = { url: "https://vwihnkeecreuxlkrzxub.supabase.co", key: "sb_publishable_6daGqmuouuTnLTp8LiRzHg_MFSWOMzV" };
 const POLICY_V = "2026-12-10";
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -246,7 +246,7 @@ function logEvent(event, d) {
     d = d || {};
     const row = { sid: sidGet(), event, mode: d.mode || SRC, q: d.q == null ? null : maskQ(d.q), n: d.n ?? null, extra: d.extra || null };
     fetch(LOGCFG.url.replace(/\/$/, "") + "/rest/v1/usage_events", { method: "POST", keepalive: true,
-      headers: { apikey: LOGCFG.key, Authorization: "Bearer " + LOGCFG.key, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(row) }).catch(() => {});
+      headers: Object.assign({ apikey: LOGCFG.key, "Content-Type": "application/json", Prefer: "return=minimal" }, LOGCFG.key.startsWith("eyJ") ? { Authorization: "Bearer " + LOGCFG.key } : {}), body: JSON.stringify(row) }).catch(() => {});
   } catch (e) { /* statistics must never break the site */ }
 }
 function paintConsent() {
