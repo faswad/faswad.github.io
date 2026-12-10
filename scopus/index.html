@@ -73,6 +73,13 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
 .chip button{border:0;background:none;cursor:pointer;color:var(--mut)}
 .mbar{height:6px;border-radius:3px;margin-top:4px}
 .exps{display:inline-flex;gap:6px;flex-wrap:wrap}
+dialog{max-width:780px;width:92%;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:20px 22px;max-height:86vh;overflow:auto}
+dialog::backdrop{background:rgba(10,14,30,.5)}
+dialog h2{margin:16px 0 4px;font-size:17px}dialog p,dialog li{font-size:14px}
+#cbar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,0,0,.12);padding:12px 16px}
+#cbar .in{max-width:1000px;margin:auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#cbar p{margin:0;flex:1;min-width:260px;font-size:14px}
+footer a{color:var(--acc);cursor:pointer}
 </style>
 </head>
 <body>
@@ -156,7 +163,34 @@ footer{max-width:1000px;margin:auto;padding:0 20px 40px;color:var(--mut);font-si
     <div id="cout"></div>
   </section>
 </main>
-<footer>Scopus data comes straight from Elsevier using your own API key, which is stored only in this browser and never in the website files. Scopus author search and metrics may be refused outside your university network or without the right access. OpenAlex numbers can differ from Scopus.</footer>
+<footer>Scopus data comes straight from Elsevier using your own API key, which is stored only in this browser and never in the website files. Scopus author search and metrics may be refused outside your university network or without the right access. OpenAlex numbers can differ from Scopus.
+  <br><a id="polLink">Terms &amp; Privacy</a> · <a id="polChoice" hidden>Privacy choice</a> · Not affiliated with Elsevier, Scopus or OpenAlex.</footer>
+<div id="cbar" hidden><div class="in"><p>May this site keep <b>anonymous usage statistics and your search terms</b> to support a university data-science study? Your API key is never collected. <a id="polLink2">Read the policy</a>.</p>
+  <button class="go" id="cyes">Accept</button><button class="ghost" id="cno">Decline</button></div></div>
+<dialog id="pol">
+  <div class="top"><h2 style="margin:0;font-size:20px">Terms of use &amp; Privacy policy</h2><button class="ghost" id="polClose">Close</button></div>
+  <p class="muted">Version 2026-12-10. Operated by Firas Aswad, University of Mosul (GitHub: faswad), for education and academic research.</p>
+  <h2>1. What this site is</h2>
+  <p>A free tool to look up researchers and articles and to explore metrics such as the h-index. Scopus data is fetched in your browser straight from Elsevier with <b>your own API key</b>, under Elsevier's terms. OpenAlex data is open (CC0). This site is independent and is not affiliated with, or endorsed by, Elsevier, Scopus or OpenAlex.</p>
+  <h2>2. Rules of use</h2>
+  <ul><li>Free for personal, educational and other non-commercial academic use. Please keep the attribution when you share it. No commercial resale or redistribution without written permission.</li>
+  <li>Use only your own API key and follow the Elsevier API terms and quotas. Do not use someone else's key without permission, and do not scrape, overload or abuse the services.</li>
+  <li>Do not use the results for decisions about a person (hiring, promotion, funding) without checking the official source. Numbers are computed from partial data, so they can differ from Scopus, Google Scholar or OpenAlex.</li></ul>
+  <h2>3. No warranty</h2>
+  <p>The site is provided “as is”, without warranty of accuracy, availability or fitness for a purpose. The operator is not liable for losses arising from its use or from third-party services.</p>
+  <h2>4. Your API key</h2>
+  <p>The key is stored only in your own browser (local storage) and sent only to Elsevier. It is never sent to the site operator, never included in statistics, and never stored in the website files. You can remove it any time with “Remove key”.</p>
+  <h2>5. Research statistics (only if you accept)</h2>
+  <p>If you press <b>Accept</b>, the site records: a random anonymous browser ID, the time, the type of action (visit, researcher search, article search, opening a profile, export, comparison), the data source chosen (Scopus or OpenAlex), the <b>search text you typed</b> (ORCID numbers, long ID numbers and e-mail addresses are replaced by placeholders before sending), search filters, and basic browser language and screen size. <b>Not recorded:</b> your name, e-mail, API key, or any Scopus record content. Search text can contain names of researchers, which are public scholarly information, but please do not type private personal data into search boxes.</p>
+  <p>The data is stored in a database service operated by a third-party provider, which may technically see network addresses in its own logs; the operator does not use them. If you press <b>Decline</b>, nothing is sent.</p>
+  <h2>6. How the data is used</h2>
+  <p>Only for academic data-science research and for improving the tool: aggregated analysis, and publication of anonymous or aggregated results. It is not sold and not shared for advertising. It is kept for the duration of the study and may be deleted on request.</p>
+  <h2>7. Your choices</h2>
+  <p>You can change your choice at any time with “Privacy choice” at the bottom of the page. To ask for deletion of the records linked to your anonymous ID, contact the operator through GitHub (faswad) and give the ID shown below.</p>
+  <p class="muted">Your anonymous ID: <code id="polSid">-</code></p>
+  <h2 dir="rtl" style="text-align:right">ملخص بالعربية</h2>
+  <p dir="rtl" style="text-align:right">هذا الموقع مجاني للاستخدام الشخصي والتعليمي والأكاديمي غير التجاري، ولا يتبع Elsevier أو Scopus أو OpenAlex. تستخدم مفتاح Scopus الخاص بك وتتقيد بشروط Elsevier. الأرقام تقريبية وقد تختلف عن المصادر الرسمية، ولا يُعتمد عليها لقرارات تخص أشخاصاً. مفتاحك يبقى في متصفحك فقط ولا يُجمع أبداً. إن وافقت فتُحفظ إحصاءات مجهولة ونصوص البحث لدراسة علم بيانات فقط، ولا تُباع ولا تُشارك للإعلانات، ولك تغيير قرارك في أي وقت من « Privacy choice » أسفل الصفحة.</p>
+</dialog>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -195,6 +229,36 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   $("#works").hidden = b.dataset.t !== "works";
   $("#compare").hidden = b.dataset.t !== "compare";
 });
+
+/* ---------- optional research statistics (consent required) ---------- */
+// Fill these two values after creating the Supabase project (see the setup notes). Empty = nothing is ever sent.
+const LOGCFG = { url: "", key: "" };
+const POLICY_V = "2026-12-10";
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const logOn = () => !!(LOGCFG.url && LOGCFG.key);
+const consent = () => { try { const c = JSON.parse(lsGet("consent") || "null"); return c && c.v === POLICY_V ? c.choice : null; } catch (e) { return null; } };
+const sidGet = () => { let s = lsGet("sid"); if (!s) { s = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); lsSet("sid", s); } return s; };
+const maskQ = q => String(q || "").slice(0, 200).replace(/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/gi, "[ORCID]").replace(/\b\d{8,12}\b/g, "[ID]").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]");
+function logEvent(event, d) {
+  if (!logOn() || consent() !== "yes") return;
+  try {
+    d = d || {};
+    const row = { sid: sidGet(), event, mode: d.mode || SRC, q: d.q == null ? null : maskQ(d.q), n: d.n ?? null, extra: d.extra || null };
+    fetch(LOGCFG.url.replace(/\/$/, "") + "/rest/v1/usage_events", { method: "POST", keepalive: true,
+      headers: { apikey: LOGCFG.key, Authorization: "Bearer " + LOGCFG.key, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(row) }).catch(() => {});
+  } catch (e) { /* statistics must never break the site */ }
+}
+function paintConsent() {
+  const on = logOn(), c = consent();
+  $("#cbar").hidden = !on || c !== null; $("#polChoice").hidden = !on;
+}
+const setConsent = v => { lsSet("consent", JSON.stringify({ v: POLICY_V, choice: v })); paintConsent(); if (v === "yes") logEvent("visit", { extra: { lang: navigator.language, w: innerWidth < 600 ? "phone" : innerWidth < 1000 ? "tablet" : "desktop" } }); };
+$("#cyes").onclick = () => setConsent("yes"); $("#cno").onclick = () => setConsent("no");
+const openPol = () => { $("#polSid").textContent = lsGet("sid") || "(none yet, nothing has been recorded)"; $("#pol").showModal(); };
+$("#polLink").onclick = $("#polLink2").onclick = openPol; $("#polClose").onclick = () => $("#pol").close();
+$("#polChoice").onclick = () => { lsSet("consent", ""); paintConsent(); $("#cbar").scrollIntoView(); };
+paintConsent(); if (consent() === "yes") logEvent("visit", { extra: { lang: navigator.language, w: innerWidth < 600 ? "phone" : innerWidth < 1000 ? "tablet" : "desktop" } });
 
 /* ---------- API helpers ---------- */
 async function oget(path) {
@@ -290,7 +354,7 @@ function toBib(ws) {
 }
 const expHtml = id => `<span class="exps"><button class="ghost" id="${id}csv">CSV</button><button class="ghost" id="${id}ris">RIS</button><button class="ghost" id="${id}bib">BibTeX</button></span>`;
 function wireExp(id, getWs, base) {
-  const set = (x, f) => { const el = $("#" + id + x); if (el) el.onclick = f; };
+  const set = (x, f) => { const el = $("#" + id + x); if (el) el.onclick = () => { logEvent("export", { extra: { format: x } }); f(); }; };
   set("csv", () => csv(getWs(), base + ".csv"));
   set("ris", () => dlFile(toRis(getWs()), base + ".ris", "application/x-research-info-systems"));
   set("bib", () => dlFile(toBib(getWs()), base + ".bib", "application/x-bibtex"));
@@ -468,6 +532,7 @@ async function scopusLimited(q) {
 $("#fa").onsubmit = async e => {
   e.preventDefault();
   const q = $("#aq").value.trim(); if (!q) return;
+  logEvent("search_researchers", { q });
   const out = $("#aout"); out.innerHTML = '<div class="spin">Searching…</div>'; lastNote = "";
   try {
     if (SRC === "scopus") {
@@ -598,6 +663,7 @@ async function oaCited(el, ws, oid, au) {
 }
 
 async function showScopusAuthor(id, hint) {
+  logEvent("open_profile", { mode: "scopus" });
   const out = $("#aout");
   out.innerHTML = `<button class="ghost back" id="back">← Back to results</button>
     <div class="box"><div class="top"><div><h2 style="margin:0" id="pname">${esc(hint.name || "Scopus author " + id)}</h2>
@@ -753,6 +819,7 @@ async function showScopusAuthor(id, hint) {
 
 /* ---------- OpenAlex researcher page ---------- */
 async function showOAAuthor(a) {
+  logEvent("open_profile", { mode: "openalex" });
   const out = $("#aout"), id = shortId(a.id), s = a.summary_stats || {};
   const years = (a.counts_by_year || []).slice().sort((x, y) => x.year - y.year);
   const maxC = Math.max(1, ...years.map(y => y.cited_by_count));
@@ -802,6 +869,7 @@ async function showOAAuthor(a) {
 
 /* ---------- Articles ---------- */
 $("#fw").onsubmit = e => { e.preventDefault(); const q = $("#wq").value.trim(); if (!q) return;
+  logEvent("search_articles", { q, extra: { from: $("#wfrom").value || null, to: $("#wto").value || null, type: $("#wtype").value || null, sort: $("#wsort").value, oa: $("#woa").checked } });
   wstate = { q, page: 0, items: [], total: 0 }; $("#wout").innerHTML = '<div class="spin">Searching…</div>'; loadWorks(); };
 
 async function fetchWorks() {
@@ -859,7 +927,7 @@ const CMP = [], CMP_COL = ["#2f5bea", "#e0623a", "#1f9d6b", "#a44bd1"];
 function paintCmpTab() { const t = document.querySelector('.tabs [data-t="compare"]'); if (t) t.textContent = CMP.length ? `Compare (${CMP.length})` : "Compare"; }
 function addCompare(a) {
   if (!a || CMP.some(x => x.id === a.id)) return "dup"; if (CMP.length >= 4) return "full";
-  CMP.push(a); paintCmpTab(); renderCompare(); return "ok";
+  CMP.push(a); paintCmpTab(); renderCompare(); logEvent("compare_add", { n: CMP.length }); return "ok";
 }
 function wireCmp(sel, getA) {
   const b = $(sel); if (!b) return;
