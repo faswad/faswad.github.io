@@ -425,12 +425,71 @@ function barChart(P, valueOf, title) {
   return `<div style="margin-bottom:16px"><b>${title}</b><div class="chart">${ys.map(y => `<div style="height:${Math.max(1, (m[y] || 0) / mx * 100)}%" data-t="${y}: ${fmt(m[y] || 0)}"></div>`).join("")}</div>
     <div class="axis"><span>${r[0]}</span><span>${r[1]}</span></div></div>`;
 }
+
+/* ---------- OpenAlex add-ons (author position, cited by, all information) ---------- */
+async function oaLoadWorks(oid) {
+  const ws = [];
+  for (let pg = 1; pg <= 3; pg++) {
+    const d = await oget(`/works?filter=author.id:${oid}&per-page=200&page=${pg}&select=id,authorships,topics,publication_year,cited_by_count`);
+    ws.push(...(d.results || [])); if ((d.results || []).length < 200) break;
+  }
+  return ws;
+}
+function oaPosHtml(ws, oid) {
+  const y1 = new Date().getFullYear() - 10, y2 = new Date().getFullYear() - 1;
+  const c = { f: 0, l: 0, o: 0, s: 0 }; let n = 0, cites = 0;
+  ws.forEach(w => {
+    const y = +w.publication_year; if (y < y1 || y > y2) return;
+    const L = w.authorships || [], me = L.find(x => shortId(x.author?.id) === oid); if (!me) return;
+    n++; cites += w.cited_by_count || 0;
+    if (L.length === 1) c.s++; else if (me.author_position === "first") c.f++; else if (me.author_position === "last") c.l++; else c.o++;
+  });
+  const tot = c.f + c.l + c.o + c.s, pc = v => tot ? Math.round(v / tot * 100) : 0, avg = n ? cites / n : 0;
+  const parts = [["c1", "First author", c.f], ["c2", "Last author", c.l], ["c3", "Co-author", c.o], ["c4", "Single author", c.s]];
+  return `<h2>Author position for ${y1} - ${y2}</h2>
+    <div class="hint" style="margin:0 0 10px">Based on OpenAlex author lists, so it can differ slightly from the Scopus website.</div>
+    <div class="stats"><div class="stat"><b>${fmt(n)}</b><span>Documents</span></div><div class="stat"><b>${avg.toFixed(avg < 10 ? 1 : 0)}</b><span>Average citations</span></div></div>
+    <div class="posbar">${parts.map(([k, l, v]) => v ? `<span class="${k}" style="width:${pc(v)}%"></span>` : "").join("")}</div>
+    <div class="legend">${parts.map(([k, l, v]) => `<span><i class="${k}"></i>${l} ${pc(v)}% (${v})</span>`).join("")}</div>`;
+}
+function oaInfoHtml(au) {
+  const alts = (au.display_name_alternatives || []).filter(x => x !== au.display_name);
+  const aff = (au.affiliations || []).map(x => { const ys = (x.years || []).slice().sort(); return esc(x.institution?.display_name || "") + (ys.length ? ` (${ys[0]}–${ys[ys.length - 1]})` : ""); });
+  return `<div><b>Other name forms:</b> ${alts.length ? alts.map(esc).join("; ") : "none listed"}</div>
+    <div style="margin-top:6px"><b>Affiliations:</b> ${aff.length ? aff.join("; ") : "none listed"}</div>
+    <div class="muted" style="margin-top:6px;font-size:12px">Source: OpenAlex.</div>`;
+}
+async function oaCited(el, ws, oid) {
+  const top = [...ws].filter(w => w.cited_by_count > 0).sort((x, y) => y.cited_by_count - x.cited_by_count).slice(0, 100);
+  if (!top.length) { el.innerHTML = '<div class="muted">No citing documents found.</div>'; return 0; }
+  const ids = top.map(w => shortId(w.id)).join("|"), all = []; let total = 0;
+  for (let pg = 1; pg <= 3; pg++) {
+    const d = await oget(`/works?filter=cites:${ids}&sort=publication_date:desc&per-page=100&page=${pg}&select=id,display_name,publication_year,doi,primary_location,authorships`);
+    total = d.meta?.count || total; all.push(...(d.results || [])); if ((d.results || []).length < 100) break;
+  }
+  const st = { n: 25, ex: false }, scope = ws.filter(w => w.cited_by_count > 0).length > top.length ? `the ${top.length} most cited works` : "these works";
+  const draw = () => {
+    const L = all.filter(w => !st.ex || !(w.authorships || []).some(x => shortId(x.author?.id) === oid));
+    el.innerHTML = `<div class="top" style="margin-bottom:8px"><div class="muted">${fmt(total)} documents cite ${scope} (OpenAlex). Showing ${fmt(Math.min(st.n, L.length))} of ${fmt(L.length)} loaded, newest first.</div>
+      <label><input type="checkbox" id="exself" ${st.ex ? "checked" : ""}> Exclude self-citations</label></div>
+      ${L.slice(0, st.n).map(w => { const au = (w.authorships || []).map(x => x.author?.display_name).filter(Boolean);
+        return `<div class="doc"><div style="flex:1;min-width:0"><div class="dtitle"><a href="${esc(w.doi || w.id)}" target="_blank" rel="noopener">${esc(w.display_name || "Untitled")}</a></div>
+        <div class="dauth">${esc(au.slice(0, 4).join(", "))}${au.length > 4 ? " et al." : ""}</div>
+        <div class="dsrc">${esc([w.primary_location?.source?.display_name, w.publication_year].filter(Boolean).join(", "))}</div></div></div>`; }).join("") || '<div class="muted">Nothing to show.</div>'}
+      ${L.length > st.n ? '<button class="ghost" id="citMore" style="margin-top:8px">Show more</button>' : ""}`;
+    $("#exself").onchange = e => { st.ex = e.target.checked; st.n = 25; draw(); };
+    const m = $("#citMore"); if (m) m.onclick = () => { st.n += 25; draw(); };
+  };
+  draw(); return total;
+}
+
 async function showScopusAuthor(id, hint) {
   const out = $("#aout");
   out.innerHTML = `<button class="ghost back" id="back">← Back to results</button>
     <div class="box"><div class="top"><div><h2 style="margin:0" id="pname">${esc(hint.name || "Scopus author " + id)}</h2>
       <div class="muted" id="pmeta">${esc([hint.inst, id ? "Scopus ID: " + id : "", hint.orcid ? "ORCID: " + hint.orcid : ""].filter(Boolean).join(" • "))}</div></div>
       ${id ? `<a href="https://www.scopus.com/authid/detail.uri?authorId=${esc(id)}" target="_blank" rel="noopener">Open in Scopus</a>` : ""}</div>
+      <div id="infoRow"></div>
       <div id="sstats"><div class="spin">Loading metrics…</div></div></div>
     <div id="pbody"><div class="spin">Loading documents…</div></div>`;
   backBtn();
@@ -457,12 +516,12 @@ async function showScopusAuthor(id, hint) {
   P.forEach(w => w.authorsList.forEach(x => { if (x.id && x.id !== id) { (co[x.id] ??= { id: x.id, name: x.name, n: 0 }).n++; } }));
   const coList = Object.values(co).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
 
-  const tabs = [["docs", `Documents (${fmt(docsN)})`], ["imp", "Impact"], ["co", "Co-authors" + (coList.length ? ` (${coList.length})` : "")], ["top", "Topics" + (areas.length ? ` (${areas.length})` : "")]];
+  const tabs = [["docs", `Documents (${fmt(docsN)})`], ["imp", "Impact"], ["cit", "Cited by"], ["co", "Co-authors" + (coList.length ? ` (${coList.length})` : "")], ["top", "Topics" + (areas.length ? ` (${areas.length})` : "")]];
   $("#pbody").innerHTML = `<div class="tabs">${tabs.map(([k, l], i) => `<button class="tab ${i ? "" : "on"}" data-p="${k}">${esc(l)}</button>`).join("")}</div>
-    <div class="box" id="p-docs"></div><div class="box" id="p-imp" hidden></div><div class="box" id="p-co" hidden></div><div class="box" id="p-top" hidden></div>`;
+    <div class="box" id="p-docs"></div><div class="box" id="p-imp" hidden></div><div class="box" id="p-cit" hidden><div class="spin">Loading from OpenAlex…</div></div><div class="box" id="p-co" hidden></div><div class="box" id="p-top" hidden></div>`;
   const showPanel = k => {
     document.querySelectorAll("#pbody .tab").forEach(x => x.classList.toggle("on", x.dataset.p === k));
-    ["docs", "imp", "co", "top"].forEach(p => $("#p-" + p).hidden = p !== k);
+    ["docs", "imp", "cit", "co", "top"].forEach(p => $("#p-" + p).hidden = p !== k);
   };
   document.querySelectorAll("#pbody .tab").forEach(b => b.onclick = () => showPanel(b.dataset.p));
   $("#hTile").onclick = () => { showPanel("imp"); $("#pbody").scrollIntoView({ behavior: "smooth", block: "start" }); };
@@ -520,7 +579,7 @@ async function showScopusAuthor(id, hint) {
         <div class="posbar">${[["c1", "First author", c.f], ["c2", "Last author", c.l], ["c3", "Co-author", c.o], ["c4", "Single author", c.s]].map(([k, l, v]) => v ? `<span class="${k}" style="width:${pc(v)}%"></span>` : "").join("")}</div>
         <div class="legend">${[["c1", "First author", c.f], ["c2", "Last author", c.l], ["c3", "Co-author", c.o], ["c4", "Single author", c.s]].map(([k, l, v]) => `<span><i class="${k}"></i>${l} ${pc(v)}% (${v})</span>`).join("")}</div>
         <div class="hint">Field-weighted citation impact (FWCI) is only shown on the Scopus website, not in its API.</div>`;
-    } else posHtml = `<div class="hint">Author position and co-authors need full author lists, which your key could not retrieve.</div>`;
+    } else posHtml = `<div class="hint" id="posHint">Author position and co-authors need full author lists, which your key could not retrieve.</div>`;
     $("#p-imp").innerHTML = `<div class="hbox2">${hExplain(P, hc, note)}</div>
       <h2>Document &amp; citation trends</h2>
       ${barChart(P, () => 1, "Documents per year")}
@@ -538,37 +597,40 @@ async function showScopusAuthor(id, hint) {
     areas.map(x => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(x.name)}</span><span class="muted">${fmt(x.n)}</span></div>
       <div class="bar" style="width:${Math.max(2, x.n / mxA * 100)}%"></div></div>`).join("") : '<div class="muted">No subject area data available.</div>';
 
-  // Fallback: when the key gives no author lists / subject areas, fill Co-authors and Topics from OpenAlex works
-  if (!(pp.hasAuthors && coList.length) || !areas.length) {
-    try {
-      let oid = hint.src === "hyb" ? hint.id : "";
-      if (!oid && hint.orcid) oid = shortId((await oget("/authors/orcid:" + hint.orcid)).id);
-      if (oid) {
-        const ws = [];
-        for (let pg = 1; pg <= 3; pg++) {
-          const d = await oget(`/works?filter=author.id:${oid}&per-page=200&page=${pg}&select=id,authorships,topics`);
-          ws.push(...(d.results || [])); if ((d.results || []).length < 200) break;
-        }
-        const cc = {}, tt = {}, ff = {};
-        ws.forEach(w => {
-          (w.authorships || []).forEach(x => { const au = x.author; if (au && shortId(au.id) !== oid) (cc[au.id] ??= { id: au.id, name: au.display_name, n: 0 }).n++; });
-          const t0 = (w.topics || [])[0]; if (t0) { tt[t0.display_name] = (tt[t0.display_name] || 0) + 1; const f = t0.field?.display_name; if (f) ff[f] = (ff[f] || 0) + 1; }
-        });
-        const cl = Object.values(cc).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
-        if (!(pp.hasAuthors && coList.length) && cl.length) {
-          $("#p-co").innerHTML = `<div class="hint" style="margin:0 0 10px">Co-authors come from OpenAlex (${ws.length} works), because your Scopus key does not return full author lists.</div><table><tr><th>Co-author</th><th class="n">Works together</th></tr>
-            ${cl.map(x => `<tr><td><a href="${esc(x.id)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="n">${x.n}</td></tr>`).join("")}</table>`;
-          const b = document.querySelector('#pbody .tab[data-p="co"]'); if (b) b.textContent = `Co-authors (${cl.length})`;
-        }
-        const tl = Object.entries(tt).sort((x, y) => y[1] - x[1]), fl = Object.entries(ff).sort((x, y) => y[1] - x[1]);
-        if (!areas.length && tl.length) {
-          const mx = Math.max(1, tl[0][1]), bars = l => l.map(([n, c]) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(n)}</span><span class="muted">${fmt(c)}</span></div><div class="bar" style="width:${Math.max(2, c / mx * 100)}%"></div></div>`).join("");
-          $("#p-top").innerHTML = `<div class="hint" style="margin:0 0 10px">Topics come from OpenAlex (main topic of each work).</div><b>Fields</b>${bars(fl)}<b style="display:block;margin-top:14px">Topics</b>${bars(tl.slice(0, 15))}`;
-          const b = document.querySelector('#pbody .tab[data-p="top"]'); if (b) b.textContent = `Topics (${tl.length})`;
-        }
+  // OpenAlex add-ons: all information, author position, cited by, and co-authors/topics when the key lacks them
+  let oid = hint.src === "hyb" ? hint.id : "";
+  try { if (!oid && hint.orcid) oid = shortId((await oget("/authors/orcid:" + hint.orcid)).id); } catch (e) { /* no match */ }
+  const citBox = $("#p-cit");
+  if (!oid) { if (citBox) citBox.innerHTML = '<div class="muted">The Cited by list needs an ORCID or an OpenAlex match for this researcher. Search by ORCID or by name to get it.</div>'; return; }
+  try {
+    const [au, ws] = await Promise.all([oget("/authors/" + oid).catch(() => null), oaLoadWorks(oid)]);
+    if (au && $("#infoRow")) {
+      $("#infoRow").innerHTML = '<a href="#" id="infoLink">Show all information ▾</a><div id="infoBody" class="hint" style="margin-top:6px" hidden></div>';
+      $("#infoBody").innerHTML = oaInfoHtml(au) + (id ? `<div style="margin-top:6px"><b>Scopus ID:</b> ${esc(id)}</div>` : "");
+      $("#infoLink").onclick = ev => { ev.preventDefault(); const b = $("#infoBody"); b.hidden = !b.hidden; $("#infoLink").textContent = b.hidden ? "Show all information ▾" : "Hide information ▴"; };
+    }
+    const ph = $("#posHint"); if (ph && !pp.hasAuthors) ph.outerHTML = oaPosHtml(ws, oid);
+    if (!(pp.hasAuthors && coList.length) || !areas.length) {
+      const cc = {}, tt = {}, ff = {};
+      ws.forEach(w => {
+        (w.authorships || []).forEach(x => { const a2 = x.author; if (a2 && shortId(a2.id) !== oid) (cc[a2.id] ??= { id: a2.id, name: a2.display_name, n: 0 }).n++; });
+        const t0 = (w.topics || [])[0]; if (t0) { tt[t0.display_name] = (tt[t0.display_name] || 0) + 1; const f = t0.field?.display_name; if (f) ff[f] = (ff[f] || 0) + 1; }
+      });
+      const cl = Object.values(cc).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
+      if (!(pp.hasAuthors && coList.length) && cl.length) {
+        $("#p-co").innerHTML = `<div class="hint" style="margin:0 0 10px">Co-authors come from OpenAlex (${ws.length} works), because your Scopus key does not return full author lists.</div><table><tr><th>Co-author</th><th class="n">Works together</th></tr>
+          ${cl.map(x => `<tr><td><a href="${esc(x.id)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="n">${x.n}</td></tr>`).join("")}</table>`;
+        const b = document.querySelector('#pbody .tab[data-p="co"]'); if (b) b.textContent = `Co-authors (${cl.length})`;
       }
-    } catch (e) { /* keep the "not available" messages */ }
-  }
+      const tl = Object.entries(tt).sort((x, y) => y[1] - x[1]), fl = Object.entries(ff).sort((x, y) => y[1] - x[1]);
+      if (!areas.length && tl.length) {
+        const mx = Math.max(1, tl[0][1]), bars = l => l.map(([n, c]) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(n)}</span><span class="muted">${fmt(c)}</span></div><div class="bar" style="width:${Math.max(2, c / mx * 100)}%"></div></div>`).join("");
+        $("#p-top").innerHTML = `<div class="hint" style="margin:0 0 10px">Topics come from OpenAlex (main topic of each work).</div><b>Fields</b>${bars(fl)}<b style="display:block;margin-top:14px">Topics</b>${bars(tl.slice(0, 15))}`;
+        const b = document.querySelector('#pbody .tab[data-p="top"]'); if (b) b.textContent = `Topics (${tl.length})`;
+      }
+    }
+    if (citBox) { const tot = await oaCited(citBox, ws, oid); const b = document.querySelector('#pbody .tab[data-p="cit"]'); if (b && tot) b.textContent = `Cited by (${fmt(tot)})`; }
+  } catch (e) { if (citBox && citBox.querySelector(".spin")) citBox.innerHTML = '<div class="muted">Cited by is not available right now.</div>'; }
 }
 
 /* ---------- OpenAlex researcher page ---------- */
@@ -596,7 +658,8 @@ async function showOAAuthor(a) {
     </div>
     <div class="box hbox" id="hbox" hidden><div class="spin">Loading papers…</div></div>
     <div class="box"><div class="top"><h2 style="margin:0">Most cited papers</h2><button class="ghost" id="csvA" hidden>Download CSV</button></div>
-      <div id="wl" class="spin">Loading papers…</div></div>`;
+      <div id="wl" class="spin">Loading papers…</div></div>
+    <div id="oaX"></div>`;
   backBtn(); wireH();
   try {
     const d = await oget("/works?filter=author.id:" + id + "&sort=cited_by_count:desc&per-page=100&select=id,display_name,publication_year,cited_by_count,doi,type,primary_location,authorships");
@@ -606,6 +669,13 @@ async function showOAAuthor(a) {
     $("#wl").innerHTML = ws.length ? papersTable(ws, h, 50) + (ws.length > 50 ? '<div class="muted" style="margin-top:6px">Showing the top 50; the CSV has up to 100.</div>' : "") : "No papers found.";
     if (ws.length) { $("#csvA").hidden = false; $("#csvA").onclick = () => csv(ws, a.display_name.replace(/\W+/g, "_") + "_papers.csv"); }
   } catch (err) { $("#wl").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; $("#hbox").innerHTML = ""; }
+  try {
+    const wsx = await oaLoadWorks(id);
+    $("#oaX").innerHTML = `<div class="box"><h2 style="margin-top:0">About this researcher</h2>${oaInfoHtml(a)}</div>
+      <div class="box">${oaPosHtml(wsx, id)}</div>
+      <div class="box"><h2 style="margin-top:0">Cited by</h2><div id="oaCit"><div class="spin">Loading…</div></div></div>`;
+    await oaCited($("#oaCit"), wsx, id);
+  } catch (e) { const x = $("#oaX"); if (x) x.innerHTML = ""; }
 }
 
 /* ---------- Articles ---------- */
