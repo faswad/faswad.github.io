@@ -537,6 +537,38 @@ async function showScopusAuthor(id, hint) {
   $("#p-top").innerHTML = areas.length ? `<div class="muted" style="font-size:13px;margin-bottom:8px">Subject areas with number of documents</div>` +
     areas.map(x => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(x.name)}</span><span class="muted">${fmt(x.n)}</span></div>
       <div class="bar" style="width:${Math.max(2, x.n / mxA * 100)}%"></div></div>`).join("") : '<div class="muted">No subject area data available.</div>';
+
+  // Fallback: when the key gives no author lists / subject areas, fill Co-authors and Topics from OpenAlex works
+  if (!(pp.hasAuthors && coList.length) || !areas.length) {
+    try {
+      let oid = hint.src === "hyb" ? hint.id : "";
+      if (!oid && hint.orcid) oid = shortId((await oget("/authors/orcid:" + hint.orcid)).id);
+      if (oid) {
+        const ws = [];
+        for (let pg = 1; pg <= 3; pg++) {
+          const d = await oget(`/works?filter=author.id:${oid}&per-page=200&page=${pg}&select=id,authorships,topics`);
+          ws.push(...(d.results || [])); if ((d.results || []).length < 200) break;
+        }
+        const cc = {}, tt = {}, ff = {};
+        ws.forEach(w => {
+          (w.authorships || []).forEach(x => { const au = x.author; if (au && shortId(au.id) !== oid) (cc[au.id] ??= { id: au.id, name: au.display_name, n: 0 }).n++; });
+          const t0 = (w.topics || [])[0]; if (t0) { tt[t0.display_name] = (tt[t0.display_name] || 0) + 1; const f = t0.field?.display_name; if (f) ff[f] = (ff[f] || 0) + 1; }
+        });
+        const cl = Object.values(cc).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name));
+        if (!(pp.hasAuthors && coList.length) && cl.length) {
+          $("#p-co").innerHTML = `<div class="hint" style="margin:0 0 10px">Co-authors come from OpenAlex (${ws.length} works), because your Scopus key does not return full author lists.</div><table><tr><th>Co-author</th><th class="n">Works together</th></tr>
+            ${cl.map(x => `<tr><td><a href="${esc(x.id)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="n">${x.n}</td></tr>`).join("")}</table>`;
+          const b = document.querySelector('#pbody .tab[data-p="co"]'); if (b) b.textContent = `Co-authors (${cl.length})`;
+        }
+        const tl = Object.entries(tt).sort((x, y) => y[1] - x[1]), fl = Object.entries(ff).sort((x, y) => y[1] - x[1]);
+        if (!areas.length && tl.length) {
+          const mx = Math.max(1, tl[0][1]), bars = l => l.map(([n, c]) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(n)}</span><span class="muted">${fmt(c)}</span></div><div class="bar" style="width:${Math.max(2, c / mx * 100)}%"></div></div>`).join("");
+          $("#p-top").innerHTML = `<div class="hint" style="margin:0 0 10px">Topics come from OpenAlex (main topic of each work).</div><b>Fields</b>${bars(fl)}<b style="display:block;margin-top:14px">Topics</b>${bars(tl.slice(0, 15))}`;
+          const b = document.querySelector('#pbody .tab[data-p="top"]'); if (b) b.textContent = `Topics (${tl.length})`;
+        }
+      }
+    } catch (e) { /* keep the "not available" messages */ }
+  }
 }
 
 /* ---------- OpenAlex researcher page ---------- */
