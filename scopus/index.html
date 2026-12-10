@@ -80,6 +80,7 @@ dialog h2{margin:16px 0 4px;font-size:17px}dialog p,dialog li{font-size:14px}
 #cbar .in{max-width:1000px;margin:auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 #cbar p{margin:0;flex:1;min-width:260px;font-size:14px}
 footer a{color:var(--acc);cursor:pointer}
+#svf .svq{margin:10px 0;display:flex;flex-direction:column;gap:3px}#svf label{font-size:14px;display:flex;gap:6px;align-items:center;cursor:pointer}#svf select{max-width:260px}
 </style>
 </head>
 <body>
@@ -165,11 +166,50 @@ footer a{color:var(--acc);cursor:pointer}
 </main>
 <footer>Scopus data comes straight from Elsevier using your own API key, which is stored only in this browser and never in the website files. Scopus author search and metrics may be refused outside your university network or without the right access. OpenAlex numbers can differ from Scopus.
   <br><a id="polLink">Terms &amp; Privacy</a> · <a id="polChoice" hidden>Privacy choice</a> · Not affiliated with Elsevier, Scopus or OpenAlex.</footer>
-<div id="cbar" hidden><div class="in"><p>May this site keep <b>anonymous usage statistics and your search terms</b> to support a university data-science study? Your API key is never collected. <a id="polLink2">Read the policy</a>.</p>
+<div id="cbar" hidden><div class="in"><p>May this site keep <b>anonymous usage statistics, your search terms and answers to a short optional questionnaire</b> to support a university data-science study? Your API key is never collected. <a id="polLink2">Read the policy</a>.</p>
   <button class="go" id="cyes">Accept</button><button class="ghost" id="cno">Decline</button></div></div>
+<dialog id="sv" style="max-width:560px">
+  <h2 style="margin:0 0 4px;font-size:19px">Quick questions · أسئلة سريعة</h2>
+  <p class="muted" style="margin:0 0 10px">For a university research study. Optional: skip any question or the whole form, the site works the same. No name or e-mail is asked. · اختياري، يمكنك تخطي أي سؤال أو الاستبيان كله.</p>
+  <form id="svf" onsubmit="return false">
+    <div class="svq"><b>1. Your role · صفتك</b>
+      <label><input type="radio" name="role" value="student"> Student (BSc/MSc) · طالب</label>
+      <label><input type="radio" name="role" value="phd"> PhD student · طالب دكتوراه</label>
+      <label><input type="radio" name="role" value="lecturer"> Lecturer / Assistant professor · مدرس / أستاذ مساعد</label>
+      <label><input type="radio" name="role" value="professor"> Associate / Full professor · أستاذ مشارك / أستاذ</label>
+      <label><input type="radio" name="role" value="researcher"> Researcher (non-university) · باحث</label>
+      <label><input type="radio" name="role" value="librarian"> Librarian / research office · مكتبي / إداري</label>
+      <label><input type="radio" name="role" value="other"> Other · أخرى</label>
+      <label><input type="radio" name="role" value="na"> Prefer not to say · أفضل عدم الإجابة</label></div>
+    <div class="svq"><b>2. Field · المجال</b>
+      <label><input type="radio" name="field" value="natural"> Natural sciences · علوم طبيعية</label>
+      <label><input type="radio" name="field" value="eng_cs"> Engineering / Computing · هندسة وحاسوب</label>
+      <label><input type="radio" name="field" value="health"> Medicine / Health · طب وصحة</label>
+      <label><input type="radio" name="field" value="social"> Social sciences / Business · علوم اجتماعية واقتصاد</label>
+      <label><input type="radio" name="field" value="humanities"> Humanities / Education / Arts · إنسانيات وتربية</label>
+      <label><input type="radio" name="field" value="other"> Other · أخرى</label>
+      <label><input type="radio" name="field" value="na"> Prefer not to say · أفضل عدم الإجابة</label></div>
+    <div class="svq"><b>3. Country · البلد</b>
+      <select id="svc"><option value="">— choose —</option><option>Iraq</option><option>Saudi Arabia</option><option>Egypt</option><option>Jordan</option><option>Syria</option><option>Lebanon</option><option>Kuwait</option><option>UAE</option><option>Yemen</option><option>Algeria</option><option>Morocco</option><option>Tunisia</option><option>Libya</option><option>Sudan</option><option>Turkey</option><option>Iran</option><option>Pakistan</option><option>India</option><option>Other</option><option>na</option></select></div>
+    <div class="svq"><b>4. Main reason for using this site · سبب الاستخدام</b>
+      <label><input type="radio" name="use" value="own"> Check my own profile · ملفي الشخصي</label>
+      <label><input type="radio" name="use" value="others"> Check other researchers (promotion, hiring, supervision) · باحثون آخرون</label>
+      <label><input type="radio" name="use" value="literature"> Find articles · البحث عن أبحاث</label>
+      <label><input type="radio" name="use" value="study"> Study or teach bibliometrics · دراسة/تدريس</label>
+      <label><input type="radio" name="use" value="other"> Other · أخرى</label>
+      <label><input type="radio" name="use" value="na"> Prefer not to say · أفضل عدم الإجابة</label></div>
+    <div class="svq"><b>5. How well do you know the h-index? · معرفتك بـ h-index</b>
+      <label><input type="radio" name="fam" value="none"> Not at all · لا أعرفه</label>
+      <label><input type="radio" name="fam" value="heard"> Heard of it · سمعت به</label>
+      <label><input type="radio" name="fam" value="some"> Use it sometimes · أستخدمه أحياناً</label>
+      <label><input type="radio" name="fam" value="often"> Use it often · أستخدمه كثيراً</label>
+      <label><input type="radio" name="fam" value="na"> Prefer not to say · أفضل عدم الإجابة</label></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" id="svk" type="button">Skip · تخطي</button><button class="go" id="svs" type="button">Submit · إرسال</button></div>
+  </form>
+</dialog>
 <dialog id="pol">
   <div class="top"><h2 style="margin:0;font-size:20px">Terms of use &amp; Privacy policy</h2><button class="ghost" id="polClose">Close</button></div>
-  <p class="muted">Version 2026-12-10. Operated by Firas Aswad, University of Mosul (GitHub: faswad), for education and academic research.</p>
+  <p class="muted">Version 2026-12-10b. Operated by Firas Aswad, University of Mosul (GitHub: faswad), for education and academic research.</p>
   <h2>1. What this site is</h2>
   <p>A free tool to look up researchers and articles and to explore metrics such as the h-index. Scopus data is fetched in your browser straight from Elsevier with <b>your own API key</b>, under Elsevier's terms. OpenAlex data is open (CC0). This site is independent and is not affiliated with, or endorsed by, Elsevier, Scopus or OpenAlex.</p>
   <h2>2. Rules of use</h2>
@@ -181,7 +221,8 @@ footer a{color:var(--acc);cursor:pointer}
   <h2>4. Your API key</h2>
   <p>The key is stored only in your own browser (local storage) and sent only to Elsevier. It is never sent to the site operator, never included in statistics, and never stored in the website files. You can remove it any time with “Remove key”.</p>
   <h2>5. Research statistics (only if you accept)</h2>
-  <p>If you press <b>Accept</b>, the site records: a random anonymous browser ID, the time, the type of action (visit, researcher search, article search, opening a profile, export, comparison), the data source chosen (Scopus or OpenAlex), the <b>search text you typed</b> (ORCID numbers, long ID numbers and e-mail addresses are replaced by placeholders before sending), search filters, and basic browser language and screen size. <b>Not recorded:</b> your name, e-mail, API key, or any Scopus record content. Search text can contain names of researchers, which are public scholarly information, but please do not type private personal data into search boxes.</p>
+  <p>If you press <b>Accept</b>, the site records: a random anonymous browser ID, the time, the type of action (visit, researcher search, article search, opening a profile, clicking a result, opening a tab, exporting, comparing), the data source chosen (Scopus or OpenAlex), the <b>search text you typed</b> (ORCID numbers, long ID numbers and e-mail addresses are replaced by placeholders before sending), search filters, and basic technical context: browser language, time zone, screen size class, how long a search took, how many results came back and any error type. When you open a researcher profile it also records <b>general figures about that profile only</b> (ranges of h-index, citations and documents, the main topic, the institution country, and the share of self-citations), not the person's name or ID.</p>
+  <p>After you accept, a <b>short questionnaire</b> appears (role, field, country, main use, familiarity with the h-index). Every question is optional, has a “prefer not to say” answer, and you can press Skip: the site works the same either way. It asks for no name, e-mail or institution. Answers are stored with your anonymous ID only.</p>
   <p>The data is stored in a database service operated by a third-party provider, which may technically see network addresses in its own logs; the operator does not use them. If you press <b>Decline</b>, nothing is sent.</p>
   <h2>6. How the data is used</h2>
   <p>Only for academic data-science research and for improving the tool: aggregated analysis, and publication of anonymous or aggregated results. It is not sold and not shared for advertising. It is kept for the duration of the study and may be deleted on request.</p>
@@ -189,7 +230,7 @@ footer a{color:var(--acc);cursor:pointer}
   <p>You can change your choice at any time with “Privacy choice” at the bottom of the page. To ask for deletion of the records linked to your anonymous ID, contact the operator through GitHub (faswad) and give the ID shown below.</p>
   <p class="muted">Your anonymous ID: <code id="polSid">-</code></p>
   <h2 dir="rtl" style="text-align:right">ملخص بالعربية</h2>
-  <p dir="rtl" style="text-align:right">هذا الموقع مجاني للاستخدام الشخصي والتعليمي والأكاديمي غير التجاري، ولا يتبع Elsevier أو Scopus أو OpenAlex. تستخدم مفتاح Scopus الخاص بك وتتقيد بشروط Elsevier. الأرقام تقريبية وقد تختلف عن المصادر الرسمية، ولا يُعتمد عليها لقرارات تخص أشخاصاً. مفتاحك يبقى في متصفحك فقط ولا يُجمع أبداً. إن وافقت فتُحفظ إحصاءات مجهولة ونصوص البحث لدراسة علم بيانات فقط، ولا تُباع ولا تُشارك للإعلانات، ولك تغيير قرارك في أي وقت من « Privacy choice » أسفل الصفحة.</p>
+  <p dir="rtl" style="text-align:right">هذا الموقع مجاني للاستخدام الشخصي والتعليمي والأكاديمي غير التجاري، ولا يتبع Elsevier أو Scopus أو OpenAlex. تستخدم مفتاح Scopus الخاص بك وتتقيد بشروط Elsevier. الأرقام تقريبية وقد تختلف عن المصادر الرسمية، ولا يُعتمد عليها لقرارات تخص أشخاصاً. مفتاحك يبقى في متصفحك فقط ولا يُجمع أبداً. إن وافقت فتُحفظ إحصاءات مجهولة ونصوص البحث وإجابات استبيان قصير اختياري (يمكن تخطي كل سؤال) لدراسة علم بيانات فقط، ولا تُباع ولا تُشارك للإعلانات، ولك تغيير قرارك في أي وقت من « Privacy choice » أسفل الصفحة.</p>
 </dialog>
 
 <script>
@@ -233,13 +274,21 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
 /* ---------- optional research statistics (consent required) ---------- */
 // Fill these two values after creating the Supabase project (see the setup notes). Empty = nothing is ever sent.
 const LOGCFG = { url: "https://vwihnkeecreuxlkrzxub.supabase.co", key: "sb_publishable_6daGqmuouuTnLTp8LiRzHg_MFSWOMzV" };
-const POLICY_V = "2026-12-10";
+const POLICY_V = "2026-12-10b";
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const logOn = () => !!(LOGCFG.url && LOGCFG.key);
 const consent = () => { try { const c = JSON.parse(lsGet("consent") || "null"); return c && c.v === POLICY_V ? c.choice : null; } catch (e) { return null; } };
 const sidGet = () => { let s = lsGet("sid"); if (!s) { s = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); lsSet("sid", s); } return s; };
 const maskQ = q => String(q || "").slice(0, 200).replace(/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/gi, "[ORCID]").replace(/\b\d{8,12}\b/g, "[ID]").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]");
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return null; } })();
+const qType = q => /\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i.test(q) ? "orcid" : /^\d{8,12}$/.test(q.trim()) ? "id" : "name";
+const qScript = q => { const ar = /[\u0600-\u06FF]/.test(q), la = /[A-Za-z]/.test(q); return ar && la ? "mixed" : ar ? "arabic" : la ? "latin" : "other"; };
+const qWords = q => q.trim().split(/\s+/).filter(Boolean).length;
+let lastSearchT = 0, SQ = {};
+const sinceLast = () => { const n = Date.now(), g = lastSearchT ? Math.round((n - lastSearchT) / 1000) : null; lastSearchT = n; return g; };
+const bkH = n => n == null ? null : n < 1 ? "0" : n < 5 ? "1-4" : n < 10 ? "5-9" : n < 20 ? "10-19" : n < 40 ? "20-39" : n < 80 ? "40-79" : "80+";
+const bkC = n => n == null || isNaN(n) ? null : n < 10 ? "<10" : n < 100 ? "10-99" : n < 1000 ? "100-999" : n < 10000 ? "1k-9.9k" : "10k+";
 function logEvent(event, d) {
   if (!logOn() || consent() !== "yes") return;
   try {
@@ -253,12 +302,26 @@ function paintConsent() {
   const on = logOn(), c = consent();
   $("#cbar").hidden = !on || c !== null; $("#polChoice").hidden = !on;
 }
-const setConsent = v => { lsSet("consent", JSON.stringify({ v: POLICY_V, choice: v })); paintConsent(); if (v === "yes") logEvent("visit", { extra: { lang: navigator.language, w: innerWidth < 600 ? "phone" : innerWidth < 1000 ? "tablet" : "desktop" } }); };
+const setConsent = v => { lsSet("consent", JSON.stringify({ v: POLICY_V, choice: v })); paintConsent(); if (v === "yes") setTimeout(() => svShow(), 300); if (v === "yes") logEvent("visit", { extra: { lang: navigator.language, tz: TZ, w: innerWidth < 600 ? "phone" : innerWidth < 1000 ? "tablet" : "desktop" } }); };
 $("#cyes").onclick = () => setConsent("yes"); $("#cno").onclick = () => setConsent("no");
 const openPol = () => { $("#polSid").textContent = lsGet("sid") || "(none yet, nothing has been recorded)"; $("#pol").showModal(); };
 $("#polLink").onclick = $("#polLink2").onclick = openPol; $("#polClose").onclick = () => $("#pol").close();
 $("#polChoice").onclick = () => { lsSet("consent", ""); paintConsent(); $("#cbar").scrollIntoView(); };
-paintConsent(); if (consent() === "yes") logEvent("visit", { extra: { lang: navigator.language, w: innerWidth < 600 ? "phone" : innerWidth < 1000 ? "tablet" : "desktop" } });
+paintConsent(); if (consent() === "yes") setTimeout(() => svShow(), 600); if (consent() === "yes") logEvent("visit", { extra: { lang: navigator.language, tz: TZ, w: innerWidth < 600 ? "phone" : innerWidth < 1000 ? "tablet" : "desktop" } });
+
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#pbody .tab[data-p]"); if (b) logEvent("tab", { extra: { t: b.dataset.p } }); });
+
+/* ---------- short questionnaire (after consent; every question can be skipped) ---------- */
+const SV_KEY = "survey_v1";
+const svShow = () => { if (consent() === "yes" && !lsGet(SV_KEY) && $("#sv") && !$("#sv").open) { try { $("#sv").showModal(); } catch (e) {} } };
+function svDone(skip) {
+  const g = n => { const r = document.querySelector('#svf [name=' + n + ']:checked'); return r ? r.value : null; };
+  if (skip) logEvent("survey_skip", { extra: { v: 1 } });
+  else logEvent("survey", { extra: { v: 1, role: g("role"), field: g("field"), country: $("#svc").value || null, use: g("use"), fam: g("fam") } });
+  lsSet(SV_KEY, skip ? "skip" : "done"); $("#sv").close();
+}
+$("#svs").onclick = () => svDone(false); $("#svk").onclick = () => svDone(true);
+$("#sv").addEventListener("cancel", () => { if (!lsGet(SV_KEY)) { logEvent("survey_skip", { extra: { v: 1 } }); lsSet(SV_KEY, "skip"); } });
 
 /* ---------- API helpers ---------- */
 async function oget(path) {
@@ -522,6 +585,7 @@ async function scopusLimited(q) {
     ws = arr(j["search-results"]?.entry).filter(e => !e.error).map(mapS);
     if (ws.length) break;
   }
+  SQ.docs = ws.length;
   out.innerHTML = `<div class="hint" style="margin:0 0 10px">Your key does not include Scopus author-profile search, so these are matching <b>documents</b>, not people. To open a full profile with h-index, search by <b>ORCID</b> or <b>Scopus Author ID</b>.</div>` +
     (ws.length ? ws.map(w => `<div class="card"><div style="flex:1;min-width:240px"><h3>${linkTitle(w)}</h3>
       <div class="sub">${esc(w.authorships.map(x => x.author.display_name).join(", "))} (first author)</div>
@@ -532,14 +596,14 @@ async function scopusLimited(q) {
 $("#fa").onsubmit = async e => {
   e.preventDefault();
   const q = $("#aq").value.trim(); if (!q) return;
-  logEvent("search_researchers", { q });
+  const t0 = performance.now(), gap = sinceLast(); let errT = null; SQ = {}; lastAuthors = [];
   const out = $("#aout"); out.innerHTML = '<div class="spin">Searching…</div>'; lastNote = "";
   try {
     if (SRC === "scopus") {
       let list;
       try { list = await scopusAuthorSearch(q); }
-      catch (e) { if (/Scopus 40[13]/.test(e.message)) return scopusLimited(q); throw e; }
-      if (list.length === 1 && list[0].direct) return showScopusAuthor(list[0].id, {});
+      catch (e) { if (/Scopus 40[13]/.test(e.message)) return await scopusLimited(q); throw e; }
+      if (list.length === 1 && list[0].direct) return await showScopusAuthor(list[0].id, {});
       lastAuthors = list; renderAuthors();
       if (list.length) loadScopusH();
     } else {
@@ -551,7 +615,12 @@ $("#fa").onsubmit = async e => {
         cit: a.cited_by_count, works: a.works_count }));
       renderAuthors();
     }
-  } catch (err) { out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
+  } catch (err) { out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; errT = String(err.message).slice(0, 60); }
+  finally {
+    SQ.done = Date.now();
+    logEvent("search_researchers", { q, n: SQ.docs != null ? SQ.docs : SQ.prof ? 1 : lastAuthors.length,
+      extra: { ms: Math.round(performance.now() - t0), err: errT, qt: qType(q), sc: qScript(q), w: qWords(q), gap, docs: SQ.docs != null, f: { s: $("#asort").value, m: +$("#amin").value || 0, i: !!$("#ainst").value.trim() } } });
+  }
 };
 ["asort", "amin", "ainst"].forEach(id => $("#" + id).addEventListener("input", () => lastAuthors.length && renderAuthors()));
 const oaInst = a => (a.last_known_institutions && a.last_known_institutions[0]?.display_name) || a.last_known_institution?.display_name || "No affiliation listed";
@@ -575,6 +644,7 @@ function renderAuthors() {
       </div></div>`).join("") : '<div class="muted">No researchers match.</div>');
   document.querySelectorAll("#aout .card").forEach(c => c.onclick = async () => {
     const a = lastAuthors.find(x => x.id === c.dataset.i);
+    logEvent("result_click", { n: [...document.querySelectorAll("#aout .card")].indexOf(c) + 1, extra: { of: list.length, sec: SQ.done ? Math.round((Date.now() - SQ.done) / 1000) : null, kind: a.src, sc: !!(a.sid || (a.src === "hyb" && a.orcid)) } });
     $("#aout").innerHTML = '<div class="spin">Loading profile…</div>';
     try {
       if (a.src === "scopus" || (a.src === "hyb" && a.sid)) await showScopusAuthor(a.sid || a.id, a);
@@ -645,9 +715,10 @@ async function oaCited(el, ws, oid, au) {
     const d = await oget(`/works?filter=cites:${ids}&sort=publication_date:desc&per-page=100&page=${pg}&select=id,display_name,publication_year,doi,primary_location,authorships`);
     total = d.meta?.count || total; all.push(...(d.results || [])); if ((d.results || []).length < 100) break;
   }
-  const st = { n: 25, ex: false }, scope = ws.filter(w => w.cited_by_count > 0).length > top.length ? `the ${top.length} most cited works` : "these works";
+  const st = { n: 25, ex: false, lg: false }, scope = ws.filter(w => w.cited_by_count > 0).length > top.length ? `the ${top.length} most cited works` : "these works";
   const draw = () => {
     const selfN = all.filter(isSelf).length, L = all.filter(w => !st.ex || !isSelf(w));
+    if (!st.lg) { st.lg = true; logEvent("selfcite", { extra: { self: selfN, total: all.length, pct: all.length ? Math.round(selfN / all.length * 100) : null } }); }
     el.innerHTML = `<div class="top" style="margin-bottom:8px"><div class="muted">${fmt(total)} documents cite ${scope} (OpenAlex). Showing ${fmt(Math.min(st.n, L.length))} of ${fmt(L.length)} loaded, newest first.</div>
       <label><input type="checkbox" id="exself" ${st.ex ? "checked" : ""}> Exclude self-citations</label></div>
       <div class="hint" style="margin:0 0 8px">${selfN ? `${fmt(selfN)} of the ${fmt(all.length)} loaded citing documents are self-citations (the researcher is among their authors).` : "No self-citations were found among the loaded citing documents, so excluding them changes nothing."}</div>
@@ -656,14 +727,14 @@ async function oaCited(el, ws, oid, au) {
         <div class="dauth">${esc(au.slice(0, 4).join(", "))}${au.length > 4 ? " et al." : ""}</div>
         <div class="dsrc">${esc([w.primary_location?.source?.display_name, w.publication_year].filter(Boolean).join(", "))}</div></div></div>`; }).join("") || '<div class="muted">Nothing to show.</div>'}
       ${L.length > st.n ? '<button class="ghost" id="citMore" style="margin-top:8px">Show more</button>' : ""}`;
-    $("#exself").onchange = e => { st.ex = e.target.checked; st.n = 25; draw(); };
+    $("#exself").onchange = e => { logEvent("exself", { extra: { on: e.target.checked } }); st.ex = e.target.checked; st.n = 25; draw(); };
     const m = $("#citMore"); if (m) m.onclick = () => { st.n += 25; draw(); };
   };
   draw(); return total;
 }
 
 async function showScopusAuthor(id, hint) {
-  logEvent("open_profile", { mode: "scopus" });
+  SQ.prof = true; logEvent("open_profile", { mode: "scopus" });
   const out = $("#aout");
   out.innerHTML = `<button class="ghost back" id="back">← Back to results</button>
     <div class="box"><div class="top"><div><h2 style="margin:0" id="pname">${esc(hint.name || "Scopus author " + id)}</h2>
@@ -683,6 +754,7 @@ async function showScopusAuthor(id, hint) {
   if (pn && !hint.name) $("#pname").textContent = [pn["given-name"] || pn.initials, pn.surname].filter(Boolean).join(" ") ;
   const areas = arr(a?.["subject-areas"]?.["subject-area"]).map(x => ({ name: x["$"], n: +x["@frequency"] || 0 })).filter(x => x.name);
   const docsN = a ? (+a.coredata?.["document-count"] || P.length) : (pp.total || P.length);
+  logEvent("profile_stats", { mode: "scopus", extra: { h: bkH(h), hs: off, hc, ho: hint.h ?? null, dh: (off != null && hint.h != null) ? off - hint.h : null, c: bkC(a ? +a.coredata?.["citation-count"] : null), d: bkC(docsN), tp: areas[0]?.name || null } });
   const cit = a ? +a.coredata?.["citation-count"] : P.reduce((s, w) => s + w.cited_by_count, 0);
   const citby = a ? +a.coredata?.["cited-by-count"] : null;
   $("#sstats").innerHTML = `<div class="stats big">
@@ -819,7 +891,8 @@ async function showScopusAuthor(id, hint) {
 
 /* ---------- OpenAlex researcher page ---------- */
 async function showOAAuthor(a) {
-  logEvent("open_profile", { mode: "openalex" });
+  SQ.prof = true; logEvent("open_profile", { mode: "openalex" });
+  logEvent("profile_stats", { mode: "openalex", extra: { h: bkH(a.summary_stats?.h_index), c: bkC(a.cited_by_count), w: bkC(a.works_count), cc: a.last_known_institutions?.[0]?.country_code || null, tp: (a.topics || a.x_concepts || [])[0]?.display_name || null } });
   const out = $("#aout"), id = shortId(a.id), s = a.summary_stats || {};
   const years = (a.counts_by_year || []).slice().sort((x, y) => x.year - y.year);
   const maxC = Math.max(1, ...years.map(y => y.cited_by_count));
@@ -869,7 +942,7 @@ async function showOAAuthor(a) {
 
 /* ---------- Articles ---------- */
 $("#fw").onsubmit = e => { e.preventDefault(); const q = $("#wq").value.trim(); if (!q) return;
-  logEvent("search_articles", { q, extra: { from: $("#wfrom").value || null, to: $("#wto").value || null, type: $("#wtype").value || null, sort: $("#wsort").value, oa: $("#woa").checked } });
+  logEvent("search_articles", { q, extra: { from: $("#wfrom").value || null, to: $("#wto").value || null, type: $("#wtype").value || null, sort: $("#wsort").value, oa: $("#woa").checked, sc: qScript(q), qt: qType(q), w: qWords(q), gap: sinceLast() } });
   wstate = { q, page: 0, items: [], total: 0 }; $("#wout").innerHTML = '<div class="spin">Searching…</div>'; loadWorks(); };
 
 async function fetchWorks() {
