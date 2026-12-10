@@ -328,6 +328,20 @@ async function scopusLimited(q) {
   const orc = q.match(/(\d{4}-\d{4}-\d{4}-\d{3}[\dX])/i);
   if (orc) { const o = orc[1].toUpperCase(); return showScopusAuthor("", { name: "ORCID " + o, query: `ORCID(${o})`, orcid: o }); }
   const p = q.trim().split(/\s+/), last = p[p.length - 1], first = p.slice(0, -1).join(" ");
+  try {
+    const d = await oget("/authors?search=" + encodeURIComponent(q) + "&per-page=25");
+    const rs = (d.results || []).map(a => {
+      const m = String(a.ids?.scopus || "").match(/authorId=(\d+)/i);
+      return { src: "hyb", id: shortId(a.id), sid: m ? m[1] : "", name: a.display_name, inst: oaInst(a),
+        orcid: a.orcid ? a.orcid.replace("https://orcid.org/", "") : "", h: a.summary_stats?.h_index, i10: a.summary_stats?.i10_index,
+        cit: a.cited_by_count, works: a.works_count };
+    });
+    if (rs.length) {
+      lastAuthors = rs;
+      lastNote = "Your Scopus key cannot search authors, so people are found through OpenAlex (free). Cards show OpenAlex numbers; researchers marked \u2713 Scopus open a full Scopus profile (documents, citations, h-index from Scopus data) when clicked.";
+      return renderAuthors();
+    }
+  } catch (e) { /* fall back to document list below */ }
   const tries = first ? [`AUTH(${last}, ${first})`, `AUTH(${p[0]}, ${p.slice(1).join(" ")})`] : [`AUTH(${last})`];
   let ws = [];
   for (const query of tries) {
@@ -377,7 +391,7 @@ function renderAuthors() {
     (list.length ? list.map(a => `
     <div class="card click" data-i="${esc(a.id)}">
       <div><h3>${esc(a.name)}</h3>
-      <div class="sub">${esc(a.inst)}${a.orcid ? " · ORCID " + esc(a.orcid) : ""}</div>
+      <div class="sub">${esc(a.inst)}${a.orcid ? " · ORCID " + esc(a.orcid) : ""}${a.src === "hyb" ? (a.sid ? ' · <b style="color:#0a7a3b">\u2713 Scopus ID ' + esc(a.sid) + '</b>' : " · no Scopus ID listed") : ""}</div>
       ${a.areas?.length ? `<div class="sub">${a.areas.map(esc).join(" · ")}</div>` : ""}</div>
       <div class="pills">
         <div class="pill"><b>${a.h == null ? "–" : fmt(a.h)}</b>h-index</div>
@@ -388,7 +402,7 @@ function renderAuthors() {
   document.querySelectorAll("#aout .card").forEach(c => c.onclick = async () => {
     const a = lastAuthors.find(x => x.id === c.dataset.i);
     $("#aout").innerHTML = '<div class="spin">Loading profile…</div>';
-    try { a.src === "scopus" ? await showScopusAuthor(a.id, a) : showOAAuthor(await oget("/authors/" + a.id)); }
+    try { (a.src === "scopus" || (a.src === "hyb" && a.sid)) ? await showScopusAuthor(a.sid || a.id, a) : showOAAuthor(await oget("/authors/" + a.id)); }
     catch (err) { $("#aout").innerHTML = '<div class="err">' + esc(err.message) + '</div>'; }
   });
 }
